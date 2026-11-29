@@ -12,10 +12,14 @@ use App\Exceptions\TransactionWriteRefusedException;
 use App\Livewire\TransactionList;
 use App\Livewire\TransactionModal;
 use App\Models\Account;
+use App\Models\AccountDailyBalance;
+use App\Models\PlannedPayment;
+use App\Models\PlannedTransaction;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Transactions\TransactionWriteOptions;
 use App\Services\Transactions\TransactionWriter;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Livewire\Livewire;
 use Tests\Concerns\CallsApi;
 
@@ -196,4 +200,29 @@ it('says the transaction changed when the modal deletes a row that was removed m
     $row->delete();
 
     $component->call('deleteTransaction')->assertHasErrors('descriptionInput');
+});
+
+function writerCreateData(object $test): array
+{
+    return ['account_id' => $test->account->id, 'amount' => 1599, 'direction' => 'debit', 'post_date' => '2026-10-10', 'description' => 'Netflix'];
+}
+
+it('links the transaction to the users own plan when the writer records its occurrence', function () {
+    $plan = PlannedTransaction::factory()->for($this->user)->for($this->account)->create();
+
+    $created = app(TransactionWriter::class)->create($this->user, writerCreateData($this), new TransactionWriteOptions(plannedTransactionId: $plan->id));
+
+    expect($created->planned_transaction_id)->toBe($plan->id);
+});
+
+it('refuses a plan of another user and writes nothing', function () {
+    $stranger = User::factory()->create();
+    $plan = PlannedTransaction::factory()->for($stranger)->for(Account::factory()->for($stranger)->create())->create();
+
+    expect(fn () => app(TransactionWriter::class)->create($this->user, writerCreateData($this), new TransactionWriteOptions(plannedTransactionId: $plan->id)))
+        ->toThrow(ModelNotFoundException::class);
+
+    expect(Transaction::query()->count())->toBe(0)
+        ->and(AccountDailyBalance::query()->count())->toBe(0)
+        ->and(PlannedPayment::query()->count())->toBe(0);
 });
