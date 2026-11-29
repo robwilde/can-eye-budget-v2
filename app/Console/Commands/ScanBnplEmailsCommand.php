@@ -99,10 +99,8 @@ final class ScanBnplEmailsCommand extends Command
                         try {
                             $order = $importer->import($user, $email, $schedule);
 
-                            if ($order->wasRecentlyCreated) {
-                                $counts['orders']++;
-                                $counts['plans'] += $order->planned_transaction_id === null ? 0 : 1;
-                            }
+                            $counts['orders'] += $order->wasRecentlyCreated ? 1 : 0;
+                            $counts['plans'] += $order->wasChanged('planned_transaction_id') ? 1 : 0;
 
                             $link = $linker->link($order, $email, $schedule);
                         } catch (Throwable $e) {

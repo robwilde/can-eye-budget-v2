@@ -12,13 +12,18 @@ use App\Enums\RecurrenceFrequency;
 use App\Models\Account;
 use App\Models\BnplOrder;
 use App\Models\GmailCredential;
+use App\Models\PlannedOccurrence;
 use App\Models\PlannedTransaction;
 use App\Models\Transaction;
 use App\Models\TransactionEmail;
 use App\Models\User;
+use App\Notifications\SubscriptionAuditNotification;
+use App\Services\Bills\BillAlertSender;
+use App\Services\Recurring\PlannedOccurrenceGenerator;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Bind a mailbox that returns the $emails sent from the domain a query asks for, and records the queries.
@@ -200,6 +205,66 @@ test('a re-run over the same window creates nothing new', function () {
 
     expect(BnplOrder::query()->count())->toBe(1)
         ->and(PlannedTransaction::query()->count())->toBe(1);
+});
+
+test('the scan stores orders without plans while recurring is off and plans them once it is on', function () {
+    $this->user->updatePreferences(['recurringEnabled' => false]);
+    fakeScheduleSource([payPalReceiptEmail()]);
+
+    $this->artisan('app:scan-bnpl-emails')
+        ->expectsOutput('Scanned 1 email(s): 1 order(s) created, 0 plan(s) created, 0 instalment(s) linked, 0 ambiguous, 0 skipped, 0 failed.')
+        ->assertSuccessful();
+
+    expect(BnplOrder::query()->count())->toBe(1)
+        ->and(PlannedTransaction::query()->count())->toBe(0);
+
+    $this->user->updatePreferences(['recurringEnabled' => true]);
+
+    $this->artisan('app:scan-bnpl-emails')
+        ->expectsOutput('Scanned 1 email(s): 0 order(s) created, 1 plan(s) created, 0 instalment(s) linked, 0 ambiguous, 0 skipped, 0 failed.')
+        ->assertSuccessful();
+
+    $this->artisan('app:scan-bnpl-emails')
+        ->expectsOutput('Scanned 1 email(s): 0 order(s) created, 0 plan(s) created, 0 instalment(s) linked, 0 ambiguous, 0 skipped, 0 failed.')
+        ->assertSuccessful();
+
+    expect(BnplOrder::query()->sole()->planned_transaction_id)->toBe(PlannedTransaction::query()->sole()->id);
+});
+
+test('a plan backfilled after receipts were attached starts at the next unpaid instalment', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-08-18 04:00'));
+    $this->user->updatePreferences(['recurringEnabled' => false]);
+    foreach (['2026-07-21', '2026-08-04'] as $postDate) {
+        Transaction::factory()->for($this->user)->for($this->account)->debit()->create([
+            'amount' => -5025,
+            'description' => 'VISA -PAYPAL *PYPL PAYIN4 4029357733 AU 845878 #8357',
+            'post_date' => $postDate,
+        ]);
+    }
+    fakeScheduleSource([payPalReceiptEmail(), payPalInstalmentReceiptEmail(2)]);
+
+    $this->artisan('app:scan-bnpl-emails')
+        ->expectsOutput('Scanned 2 email(s): 1 order(s) created, 0 plan(s) created, 2 instalment(s) linked, 0 ambiguous, 0 skipped, 0 failed.')
+        ->assertSuccessful();
+
+    $this->user->updatePreferences(['recurringEnabled' => true]);
+
+    $this->artisan('app:scan-bnpl-emails')
+        ->expectsOutput('Scanned 2 email(s): 0 order(s) created, 1 plan(s) created, 0 instalment(s) linked, 0 ambiguous, 0 skipped, 0 failed.')
+        ->assertSuccessful();
+
+    $plan = PlannedTransaction::query()->sole();
+    app(PlannedOccurrenceGenerator::class)->rebuildHistory($this->user);
+    app(PlannedOccurrenceGenerator::class)->generateForUser($this->user);
+    Notification::fake();
+    app(BillAlertSender::class)->sendFor($this->user);
+
+    expect($plan->start_date->toDateString())->toBe('2026-08-18')
+        ->and($plan->until_date->toDateString())->toBe('2026-09-01')
+        ->and(PlannedOccurrence::query()->where('planned_transaction_id', $plan->id)->orderBy('due_date')->get()
+            ->map(fn (PlannedOccurrence $occurrence): string => $occurrence->due_date->toDateString())->all())->toBe(['2026-08-18', '2026-09-01']);
+
+    Notification::assertNotSentTo($this->user, SubscriptionAuditNotification::class);
 });
 
 test('the earliest receipt of a loan seeds its order whatever the mailbox order', function () {

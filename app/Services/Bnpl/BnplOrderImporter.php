@@ -14,17 +14,22 @@ use App\Enums\PlannedTransactionType;
 use App\Enums\PlanOrigin;
 use App\Enums\TransactionDirection;
 use App\Models\BnplOrder;
+use App\Models\BnplOrderEvent;
 use App\Models\PlannedTransaction;
 use App\Models\User;
 use App\Services\GmailService;
+use App\Services\Recurring\RecurringGate;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Turns a parsed BNPL schedule into a bnpl_orders row and, while instalments
- * remain, one planned transaction that replays them. The first email seen for
- * an order decides everything; later emails for the same order change
- * nothing here (they are linked to postings instead).
+ * remain and the user has recurring switched on, one planned transaction that
+ * replays them. The first email seen for an order decides everything, except
+ * that an order stored while recurring was off gets its plan on a later scan
+ * once recurring is on and no plan was ever created for it; other later emails
+ * change nothing here (they are linked to postings instead).
  */
 final readonly class BnplOrderImporter
 {
@@ -44,20 +49,66 @@ final readonly class BnplOrderImporter
                         ->where('provider', $schedule->provider)
                         ->where('order_ref', $schedule->orderRef))
                     ->orWhere('gmail_message_id', $email->messageId))
+                ->lockForUpdate()
                 ->first();
 
             if ($existing !== null) {
+                $this->planWhenDue($user, $existing, backfill: true);
+
                 return $existing;
             }
 
             $order = $this->createOrder($user, $email, $schedule);
 
-            if ($order->frequency !== null && ! $order->isSettled()) {
-                $this->createPlan($order);
-            }
+            $this->planWhenDue($user, $order, backfill: false);
 
             return $order;
         });
+    }
+
+    private function planWhenDue(User $user, BnplOrder $order, bool $backfill): void
+    {
+        if ($order->planned_transaction_id !== null
+            || $order->frequency === null
+            || $order->isSettled()
+            || $order->status === BnplOrderStatus::Rejected
+            || ! RecurringGate::enabled($user)
+            || $order->events()->where('event', BnplOrderEventType::PlanCreated)->exists()) {
+            return;
+        }
+
+        if (! $backfill) {
+            $this->createPlan($order);
+
+            return;
+        }
+
+        $start = $this->nextUnpaidInstalment($user, $order);
+
+        if ($start !== null) {
+            $this->createPlan($order, $start);
+        }
+    }
+
+    private function nextUnpaidInstalment(User $user, BnplOrder $order): ?CarbonImmutable
+    {
+        $paidThrough = $order->events()
+            ->where('event', BnplOrderEventType::PaymentLinked)
+            ->get()
+            ->map(static fn (BnplOrderEvent $event): ?string => $event->payload['posted_on'] ?? null)
+            ->filter()
+            ->max();
+        $today = $user->today()->toDateString();
+
+        foreach ($order->parsed_payload['instalments'] ?? [] as $instalment) {
+            $date = $instalment['date'];
+
+            if ($paidThrough === null ? $date >= $today : $date > $paidThrough) {
+                return CarbonImmutable::parse($date);
+            }
+        }
+
+        return null;
     }
 
     private function createOrder(User $user, RawEmail $email, ParsedSchedule $schedule): BnplOrder
@@ -117,7 +168,7 @@ final readonly class BnplOrderImporter
     /**
      * Same payload shape as a plan created in the transaction modal.
      */
-    private function createPlan(BnplOrder $order): void
+    private function createPlan(BnplOrder $order, ?CarbonImmutable $start = null): void
     {
         $plan = PlannedTransaction::query()->create([
             'user_id' => $order->user_id,
@@ -129,7 +180,7 @@ final readonly class BnplOrderImporter
             'type' => PlannedTransactionType::Installment,
             'origin' => PlanOrigin::Detected,
             'description' => $this->planDescription($order),
-            'start_date' => $order->first_due_date,
+            'start_date' => $start ?? $order->first_due_date,
             'frequency' => $order->frequency,
             'until_date' => $order->last_due_date,
             'status' => PlannedTransactionStatus::Active,

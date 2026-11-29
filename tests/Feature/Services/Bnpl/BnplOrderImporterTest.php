@@ -254,3 +254,150 @@ test('changing the category of an unrelated plan leaves BNPL orders alone', func
     expect($order->fresh()->category_id)->toBeNull()
         ->and($order->events()->count())->toBe(3);
 });
+
+test('an order imported while recurring is off is stored without a plan', function () {
+    $this->user->updatePreferences(['recurringEnabled' => false]);
+
+    $order = importReceipt($this->user, payPalReceiptEmail());
+
+    expect($order->exists)->toBeTrue()
+        ->and($order->status)->toBe(BnplOrderStatus::PendingReview)
+        ->and($order->review_note)->toBe(BnplOrder::REVIEW_NOTE_NO_CATEGORY)
+        ->and($order->frequency)->toBe(RecurrenceFrequency::Every2Weeks)
+        ->and($order->planned_transaction_id)->toBeNull()
+        ->and(PlannedTransaction::query()->count())->toBe(0)
+        ->and(orderEvents($order))->toBe(['email_pulled', 'review_requested']);
+});
+
+test('a seller with a remembered category is auto-approved without a plan while recurring is off', function () {
+    $category = Category::factory()->for($this->user)->create();
+    BnplOrder::factory()->for($this->user)->settled()->create([
+        'provider' => BnplProvider::Paypal, 'retailer' => 'Umart Online', 'category_id' => $category->id, 'reviewed_at' => now()->subMonth(),
+    ]);
+    $this->user->updatePreferences(['recurringEnabled' => false]);
+
+    $order = importReceipt($this->user, payPalReceiptEmail());
+
+    expect($order->status)->toBe(BnplOrderStatus::AutoApproved)
+        ->and($order->category_id)->toBe($category->id)
+        ->and($order->planned_transaction_id)->toBeNull()
+        ->and(PlannedTransaction::query()->count())->toBe(0)
+        ->and(orderEvents($order))->toBe(['email_pulled', 'auto_approved']);
+});
+
+test('the next scan creates the plan once recurring is switched on', function () {
+    $this->user->updatePreferences(['recurringEnabled' => false]);
+    $first = importReceipt($this->user, payPalReceiptEmail());
+
+    expect($first->planned_transaction_id)->toBeNull();
+
+    $this->user->updatePreferences(['recurringEnabled' => true]);
+    $again = importReceipt($this->user, payPalReceiptEmail());
+    $plan = $again->plannedTransaction;
+
+    expect($again->id)->toBe($first->id)
+        ->and(BnplOrder::query()->count())->toBe(1)
+        ->and($plan)->toBeInstanceOf(PlannedTransaction::class)
+        ->and($plan->user_id)->toBe($this->user->id)
+        ->and($plan->account_id)->toBe($this->account->id)
+        ->and($plan->amount)->toBe(5025)
+        ->and($plan->frequency)->toBe(RecurrenceFrequency::Every2Weeks)
+        ->and($plan->start_date->toDateString())->toBe('2026-07-21')
+        ->and($plan->until_date->toDateString())->toBe('2026-09-01')
+        ->and($first->fresh()->planned_transaction_id)->toBe($plan->id)
+        ->and(orderEvents($again))->toBe(['email_pulled', 'review_requested', 'plan_created']);
+});
+
+test('a backfilled plan carries the category chosen while it was missing', function () {
+    $category = Category::factory()->for($this->user)->create();
+    $this->user->updatePreferences(['recurringEnabled' => false]);
+    $order = importReceipt($this->user, payPalReceiptEmail());
+    $order->update(['status' => BnplOrderStatus::Approved, 'category_id' => $category->id, 'reviewed_at' => now()]);
+
+    $this->user->updatePreferences(['recurringEnabled' => true]);
+    $plan = importReceipt($this->user, payPalReceiptEmail())->plannedTransaction;
+
+    expect($plan->category_id)->toBe($category->id);
+});
+
+test('a backfilled plan with no receipts starts at the first instalment due today or later', function () {
+    $this->user->updatePreferences(['recurringEnabled' => false]);
+    importReceipt($this->user, payPalReceiptEmail());
+
+    $this->travelTo(CarbonImmutable::parse('2026-08-10 09:00'));
+    $this->user->updatePreferences(['recurringEnabled' => true]);
+    $plan = importReceipt($this->user, payPalReceiptEmail())->plannedTransaction;
+
+    expect($plan->start_date->toDateString())->toBe('2026-08-18')
+        ->and($plan->until_date->toDateString())->toBe('2026-09-01');
+});
+
+test('a backfilled plan is created only once', function () {
+    $this->user->updatePreferences(['recurringEnabled' => false]);
+    importReceipt($this->user, payPalReceiptEmail());
+    $this->user->updatePreferences(['recurringEnabled' => true]);
+
+    importReceipt($this->user, payPalReceiptEmail());
+    $order = importReceipt($this->user, payPalReceiptEmail());
+
+    expect(PlannedTransaction::query()->count())->toBe(1)
+        ->and(orderEvents($order))->toBe(['email_pulled', 'review_requested', 'plan_created']);
+});
+
+test('no plan is created on a later scan while recurring is still off', function () {
+    $this->user->updatePreferences(['recurringEnabled' => false]);
+    importReceipt($this->user, payPalReceiptEmail());
+
+    $order = importReceipt($this->user, payPalReceiptEmail());
+
+    expect($order->planned_transaction_id)->toBeNull()
+        ->and(PlannedTransaction::query()->count())->toBe(0);
+});
+
+test('a plan the user deleted is not recreated by a later scan', function () {
+    $order = importReceipt($this->user, payPalReceiptEmail());
+    $order->plannedTransaction->delete();
+
+    $again = importReceipt($this->user, payPalReceiptEmail());
+
+    expect($again->planned_transaction_id)->toBeNull()
+        ->and(PlannedTransaction::query()->count())->toBe(0)
+        ->and(orderEvents($again))->toBe(['email_pulled', 'review_requested', 'plan_created']);
+});
+
+test('a rejected order gets no plan when recurring is switched on', function () {
+    $this->user->updatePreferences(['recurringEnabled' => false]);
+    $order = importReceipt($this->user, payPalReceiptEmail());
+    $order->update(['status' => BnplOrderStatus::Rejected, 'reviewed_at' => now()]);
+
+    $this->user->updatePreferences(['recurringEnabled' => true]);
+    $again = importReceipt($this->user, payPalReceiptEmail());
+
+    expect($again->planned_transaction_id)->toBeNull()
+        ->and(PlannedTransaction::query()->count())->toBe(0);
+});
+
+test('a settled order gets no plan when recurring is switched on', function () {
+    $this->user->updatePreferences(['recurringEnabled' => false]);
+    importReceipt($this->user, payPalReceiptEmail());
+
+    $this->travelTo(CarbonImmutable::parse('2026-09-02 09:00'));
+    $this->user->updatePreferences(['recurringEnabled' => true]);
+    $again = importReceipt($this->user, payPalReceiptEmail());
+
+    expect($again->planned_transaction_id)->toBeNull()
+        ->and(PlannedTransaction::query()->count())->toBe(0);
+});
+
+test('an order with no supported cadence gets no plan when recurring is switched on', function () {
+    $this->user->updatePreferences(['recurringEnabled' => false]);
+    $email = payPalReceiptEmail(replace: ['18 August 2026' => '19 August 2026']);
+    importReceipt($this->user, $email);
+
+    $this->user->updatePreferences(['recurringEnabled' => true]);
+    $again = importReceipt($this->user, $email);
+
+    expect($again->frequency)->toBeNull()
+        ->and($again->planned_transaction_id)->toBeNull()
+        ->and(PlannedTransaction::query()->count())->toBe(0);
+});
