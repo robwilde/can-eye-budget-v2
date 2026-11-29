@@ -7,6 +7,7 @@ namespace App\Livewire;
 use App\DTOs\CsvFormat;
 use App\Enums\BankImportStatus;
 use App\Enums\CsvAccountRefusal;
+use App\Enums\CsvMappingRefusal;
 use App\Enums\CsvNumberFormat;
 use App\Enums\CsvSignConvention;
 use App\Enums\ImportPreset;
@@ -643,8 +644,8 @@ final class ImportBank extends Component
     {
         $this->validate([
             'mapping' => ['required', 'array'],
-            'mapping.date' => ['required', 'string'],
-            'mapping.amount' => ['nullable', 'string', 'required_without_all:mapping.debit,mapping.credit'],
+            'mapping.date' => ['nullable', 'string'],
+            'mapping.amount' => ['nullable', 'string'],
             'mapping.debit' => ['nullable', 'string'],
             'mapping.credit' => ['nullable', 'string'],
             'currentBalance' => ['nullable', 'numeric'],
@@ -653,16 +654,25 @@ final class ImportBank extends Component
             'mapping.'.CsvFormat::KEY_SIGN => ['nullable', Rule::enum(CsvSignConvention::class)],
             'mapping.'.CsvFormat::KEY_SKIP => ['nullable', 'integer', 'min:0'],
             'mapping.'.CsvFormat::KEY_DELIMITER => ['nullable', Rule::in(CsvFormat::DELIMITERS)],
-            'mapping.'.CsvFormat::TYPE_COLUMN => [Rule::requiredIf(($this->mapping[CsvFormat::KEY_SIGN] ?? null) === CsvSignConvention::TypeColumn->value), 'nullable', 'string'],
+            'mapping.'.CsvFormat::TYPE_COLUMN => ['nullable', 'string'],
         ]);
 
-        if (! empty($this->mapping['amount']) && (! empty($this->mapping['debit']) || ! empty($this->mapping['credit']))) {
-            $this->addError('mapping.amount', 'Map either a signed amount column OR debit/credit columns, not both.');
+        $refusal = app(CsvImportPreparer::class)->mappingRefusal($this->mapping);
 
-            return false;
+        if ($refusal === null) {
+            return true;
         }
 
-        return true;
+        [$field, $message] = match ($refusal) {
+            CsvMappingRefusal::NoDateColumn => ['mapping.date', __('Choose the date column.')],
+            CsvMappingRefusal::NoAmountColumn => ['mapping.amount', __('Choose a signed amount column, or debit and credit columns.')],
+            CsvMappingRefusal::BothAmountColumns => ['mapping.amount', __('Map either a signed amount column OR debit/credit columns, not both.')],
+            CsvMappingRefusal::NoTypeColumn => ['mapping.'.CsvFormat::TYPE_COLUMN, __('Choose the column that says whether a row is money in or out.')],
+        };
+
+        $this->addError($field, $message);
+
+        return false;
     }
 
     private function csvRowsReady(CsvParserService $parser, BankImport $bankImport, CsvFormat $format): bool
@@ -672,7 +682,7 @@ final class ImportBank extends Component
         try {
             $lines = $parser->lineCount($path, $format);
 
-            if ($format->skipRows >= $lines) {
+            if (app(CsvImportPreparer::class)->skipLeavesNoRows($format, $lines)) {
                 $this->addError('mapping.'.CsvFormat::KEY_SKIP, __('Rows to skip must be fewer than the :count lines in the file.', ['count' => $lines]));
 
                 return false;
@@ -709,7 +719,7 @@ final class ImportBank extends Component
             }
         }
 
-        $invalid = $bankImport->rows()->invalid()->count();
+        $invalid = app(CsvImportPreparer::class)->unreadableRows($bankImport);
 
         if ($invalid > 0) {
             $this->cleaning = true;
