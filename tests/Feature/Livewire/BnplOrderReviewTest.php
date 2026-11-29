@@ -150,6 +150,7 @@ test('approving an order that has no plan and is not settled is refused', functi
     $order = BnplOrder::factory()->create([
         'user_id' => $user->id,
         'planned_transaction_id' => null,
+        'frequency' => null,
         'review_note' => BnplOrder::REVIEW_NOTE_UNSUPPORTED_CADENCE,
     ]);
 
@@ -160,6 +161,29 @@ test('approving an order that has no plan and is not settled is refused', functi
         ->assertHasErrors("categories.{$order->id}");
 
     expect($order->refresh()->status)->toBe(BnplOrderStatus::PendingReview);
+});
+
+test('an order with a schedule but no plan can be approved while recurring is off', function () {
+    $user = User::factory()->create();
+    $user->updatePreferences(['recurringEnabled' => false]);
+    $category = Category::factory()->for($user)->create();
+    $order = BnplOrder::factory()->create([
+        'user_id' => $user->id,
+        'planned_transaction_id' => null,
+        'review_note' => BnplOrder::REVIEW_NOTE_NO_CATEGORY,
+    ]);
+
+    Livewire::actingAs($user)
+        ->test(BnplOrderReview::class)
+        ->set("categories.{$order->id}", $category->id)
+        ->call('approve', $order->id)
+        ->assertHasNoErrors();
+
+    $order->refresh();
+    expect($order->status)->toBe(BnplOrderStatus::Approved)
+        ->and($order->category_id)->toBe($category->id)
+        ->and($order->planned_transaction_id)->toBeNull()
+        ->and(PlannedTransaction::query()->count())->toBe(0);
 });
 
 test('nothing renders and the sidebar shows no badge while the flag is off', function () {

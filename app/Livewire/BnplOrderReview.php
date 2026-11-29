@@ -63,7 +63,7 @@ final class BnplOrderReview extends Component
     {
         $order = $this->findOrder($orderId, BnplOrderStatus::PendingReview);
 
-        if ($order->plannedTransaction === null && ! $order->isSettled()) {
+        if ($order->frequency === null && ! $order->isSettled()) {
             $this->addError("categories.$orderId", __('This order has no supported repayment schedule yet, so it cannot be approved.'));
 
             return;
