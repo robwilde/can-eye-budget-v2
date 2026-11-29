@@ -267,6 +267,18 @@ it('writes a csv and ndjson records for every record type', function (string $ty
     'merchant aliases' => ['merchant_aliases', 'ALIAS-MINE'],
 ]);
 
+it('exports each budget plan with its own currency', function () {
+    BudgetPlan::factory()->for($this->user)->create(['currency' => 'EUR']);
+
+    $entries = exportEntries(runExport(DataExport::factory()->for($this->user)->create()));
+    $header = str_getcsv(strtok($entries['budget_plans.csv'], "\n"));
+    $row = str_getcsv(strtok("\n"));
+
+    expect($row[array_search('currency', $header, true)])->toBe('EUR')
+        ->and($entries['all.ndjson'])->toContain('"type":"budget_plans"')
+        ->and($entries['all.ndjson'])->toContain('"currency":"EUR"');
+});
+
 it('exports none of another user\'s goals, budgets, bills, tags, transfer rules, bnpl orders, statements or aliases', function () {
     seedEveryKind($this->user, 'MINE');
     seedEveryKind(User::factory()->create(), 'THEIRS');
