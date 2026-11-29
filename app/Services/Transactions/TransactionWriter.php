@@ -13,6 +13,7 @@ use App\Enums\TransactionSource;
 use App\Enums\TransactionStatus;
 use App\Exceptions\TransactionWriteRefusedException;
 use App\Models\Account;
+use App\Models\PlannedTransaction;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Projection\AccountBalanceHistoryBuilder;
@@ -71,12 +72,17 @@ final readonly class TransactionWriter
     /**
      * @param  array{account_id: int, amount: int, direction: string, post_date: string, description: string, category_id?: int|null, merchant_id?: int|null, notes?: string|null, excluded?: bool, currency?: string|null, exchange_rate?: float|null}  $data
      *
-     * @throws ModelNotFoundException
+     * @throws ModelNotFoundException when the account, or the plan the row records, is not the user's
      * @throws Throwable
      */
     public function create(User $user, array $data, TransactionWriteOptions $options = new TransactionWriteOptions): Transaction
     {
         $account = Account::query()->where('user_id', $user->id)->findOrFail($data['account_id']);
+
+        if ($options->plannedTransactionId !== null) {
+            PlannedTransaction::query()->where('user_id', $user->id)->findOrFail($options->plannedTransactionId);
+        }
+
         $excluded = (bool) ($data['excluded'] ?? false);
         $merchantId = $data['merchant_id'] ?? null;
 
