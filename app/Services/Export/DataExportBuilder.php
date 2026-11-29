@@ -77,7 +77,7 @@ final class DataExportBuilder
 
     private const array GOAL_SPEND_COLUMNS = ['id', 'goal_id', 'account_id', 'transaction_id'];
 
-    private const array BUDGET_PLAN_COLUMNS = ['id', 'period_start', 'period_end', 'initialised_at'];
+    private const array BUDGET_PLAN_COLUMNS = ['id', 'currency', 'period_start', 'period_end', 'initialised_at'];
 
     private const array BUDGET_PLAN_MONEY = ['total_amount', 'expected_income'];
 
