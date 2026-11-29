@@ -7,6 +7,7 @@ namespace App\Livewire;
 use App\Enums\PayFrequency;
 use App\Enums\SuggestionStatus;
 use App\Enums\SuggestionType;
+use App\Exceptions\PlanWriteRefusedException;
 use App\Livewire\Concerns\RecordsHandPickedCategories;
 use App\Models\AnalysisSuggestion;
 use App\Models\Category;
@@ -109,7 +110,14 @@ final class AnalysisSuggestions extends Component
         /** @var User $user */
         $user = auth()->user();
 
-        $plan = $applier->applyRecurringTransaction($suggestion, $user, $categoryId);
+        try {
+            $plan = $applier->applyRecurringTransaction($suggestion, $user, $categoryId);
+        } catch (PlanWriteRefusedException $exception) {
+            Flux::toast(text: $exception->reason->suggestionMessage(), variant: 'warning');
+
+            return;
+        }
+
         app(PlanHistoryBackfiller::class)->run($plan, $user);
         $this->recordHandPicked($user, $suggestionId, $categoryId);
 

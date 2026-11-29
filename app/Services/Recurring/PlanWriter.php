@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Recurring;
 
 use App\Enums\PlanRefusal;
+use App\Enums\PlanStartPolicy;
 use App\Enums\RecurrenceFrequency;
 use App\Enums\TransactionDirection;
 use App\Exceptions\PlanWriteRefusedException;
@@ -20,8 +21,9 @@ use Throwable;
 /**
  * Creates, changes and deletes the user's plans for the plan manager, the transaction modal and the REST API,
  * so the rules live in one place: refused while recurring is off, pay cycle income is never edited, a new
- * plan starts after the user's today and sits on a tracked account in a visible category, and no plan
- * repeats another series (checked on create, and on update when a field that identifies the series changes).
+ * plan starts on a date its PlanStartPolicy allows (after the user's today unless the caller says otherwise),
+ * sits on a tracked account in a visible category, and repeats no other series (checked on create, and on
+ * update when a field that identifies the series changes).
  * A category that was hidden after the plan was made stays on it until the category is changed.
  *
  * Callers parse their input into the plan's columns (cents, enums) and show a refusal in their own way.
@@ -33,7 +35,7 @@ final readonly class PlanWriter
     /** The first day a new plan may start: the day after the user's today. */
     public function earliestStartDate(User $user): CarbonImmutable
     {
-        return $user->today()->startOfDay()->addDay();
+        return PlanStartPolicy::AfterToday->earliest($user->today());
     }
 
     /** Why this user may not write plans, or this plan may not be written, or null. */
@@ -53,16 +55,16 @@ final readonly class PlanWriter
      * @throws PlanWriteRefusedException
      * @throws Throwable
      */
-    public function create(User $user, array $attributes, ?int $merchantId = null): PlannedTransaction
+    public function create(User $user, array $attributes, ?int $merchantId = null, PlanStartPolicy $start = PlanStartPolicy::AfterToday): PlannedTransaction
     {
         $this->refuse($this->refusalFor($user));
 
-        return DB::transaction(function () use ($user, $attributes, $merchantId): PlannedTransaction {
+        return DB::transaction(function () use ($user, $attributes, $merchantId, $start): PlannedTransaction {
             $this->lockUser($user);
 
             $this->assertTrackedAccount($user, $attributes['account_id'] ?? null);
             $this->assertVisibleCategory($user, $attributes['category_id'] ?? null);
-            $this->assertStartsAfterToday($user, $attributes['start_date'] ?? null);
+            $this->assertStart($user, $attributes['start_date'] ?? null, $start);
 
             $transfer = ($attributes['transfer_to_account_id'] ?? null) !== null;
 
@@ -193,9 +195,11 @@ final readonly class PlanWriter
         $this->refuse(Category::query()->where('user_id', $user->id)->visible()->whereKey($categoryId)->exists() ? null : PlanRefusal::HiddenCategory);
     }
 
-    private function assertStartsAfterToday(User $user, mixed $startDate): void
+    private function assertStart(User $user, mixed $startDate, PlanStartPolicy $policy): void
     {
-        $this->refuse(CarbonImmutable::parse($startDate)->startOfDay()->lessThan($this->earliestStartDate($user)) ? PlanRefusal::StartNotAfterToday : null);
+        $earliest = $policy->earliest($user->today());
+
+        $this->refuse($earliest !== null && CarbonImmutable::parse($startDate)->startOfDay()->lessThan($earliest) ? $policy->refusal() : null);
     }
 
     private function lockUser(User $user): void

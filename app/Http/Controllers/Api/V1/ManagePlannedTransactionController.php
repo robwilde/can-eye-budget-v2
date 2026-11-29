@@ -124,7 +124,7 @@ final class ManagePlannedTransactionController extends OwnedReadController
         $field = match ($refusal) {
             PlanRefusal::UntrackedAccount => 'account_id',
             PlanRefusal::HiddenCategory => 'category_id',
-            PlanRefusal::StartNotAfterToday => 'start_date',
+            PlanRefusal::StartNotAfterToday, PlanRefusal::StartInPast => 'start_date',
             default => null,
         };
 

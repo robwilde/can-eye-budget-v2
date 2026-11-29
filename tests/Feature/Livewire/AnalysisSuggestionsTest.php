@@ -686,7 +686,7 @@ test('accepting a recurring suggestion records a recent pick only for a hand-pic
 
     expect($this->user->fresh()->preferences->recentCategoryIds)->toBe([]);
 
-    $second = createSuggestion($this, 'recurring', recurringPayload($this->account->id, ['category_id' => $prefilled->id, 'description' => 'SPOTIFY']));
+    $second = createSuggestion($this, 'recurring', recurringPayload($this->account->id, ['category_id' => $prefilled->id, 'description' => 'SPOTIFY', 'clean_description' => 'Spotify']));
 
     Livewire::actingAs($this->user)
         ->test(AnalysisSuggestions::class)

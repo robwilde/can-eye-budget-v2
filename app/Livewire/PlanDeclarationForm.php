@@ -9,19 +9,20 @@ use App\DTOs\PlanSmartFillSuggestion;
 use App\Enums\PlannedTransactionStatus;
 use App\Enums\PlannedTransactionType;
 use App\Enums\PlanOrigin;
+use App\Enums\PlanRefusal;
+use App\Enums\PlanStartPolicy;
 use App\Enums\RecurrenceFrequency;
 use App\Enums\TransactionDirection;
+use App\Exceptions\PlanWriteRefusedException;
 use App\Exceptions\TypeSafe\TypeSafeException;
 use App\Livewire\Concerns\EditsPlanSeries;
 use App\Livewire\Concerns\PicksCadence;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Merchant;
-use App\Models\PlannedTransaction;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\RecentCategoryPicks;
-use App\Services\Recurring\PlanDuplicateGuard;
 use App\Services\Recurring\PlanPatternPicker;
 use App\Services\Recurring\PlanSmartFiller;
 use App\Services\Recurring\PlanTransactionSearch;
@@ -32,7 +33,6 @@ use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -242,15 +242,6 @@ final class PlanDeclarationForm extends Component
 
         $validated = $this->validate($this->rules(), $this->messages());
 
-        $refusal = app(PlanWriter::class)->refusalFor($user);
-
-        if ($refusal !== null) {
-            Flux::toast(text: $refusal->message(), variant: 'warning');
-            $this->showModal = false;
-
-            return;
-        }
-
         $direction = $this->declaredDirection();
         $cents = (int) round((float) $validated['amount'] * 100);
         $accountId = (int) $validated['accountId'];
@@ -258,15 +249,8 @@ final class PlanDeclarationForm extends Component
         $categoryId = $this->resolvedId($this->categoryId);
         $description = mb_trim($validated['description']);
 
-        $created = DB::transaction(function () use ($user, $direction, $cents, $accountId, $merchantId, $categoryId, $description, $validated): ?PlannedTransaction {
-            User::query()->whereKey($user->id)->lockForUpdate()->first();
-
-            if (app(PlanDuplicateGuard::class)->exists($user, $accountId, $cents, $direction, $merchantId, $description)) {
-                return null;
-            }
-
-            return PlannedTransaction::query()->create([
-                'user_id' => $user->id,
+        try {
+            $created = app(PlanWriter::class)->create($user, [
                 'account_id' => $accountId,
                 'category_id' => $categoryId,
                 'amount' => $cents,
@@ -279,13 +263,9 @@ final class PlanDeclarationForm extends Component
                 'origin' => PlanOrigin::Declared,
                 'status' => PlannedTransactionStatus::Active,
                 ...$this->seriesAttributes($direction, false, $merchantId, $this->notes, 'always', null),
-            ]);
-        });
-
-        if ($created === null) {
-            $this->addError('description', $this->kind === self::KIND_INCOME
-                ? __('This income already exists on that account.')
-                : __('This bill already exists on that account.'));
+            ], $merchantId, PlanStartPolicy::TodayOrLater);
+        } catch (PlanWriteRefusedException $exception) {
+            $this->showRefusal($exception->reason);
 
             return;
         }
@@ -314,6 +294,28 @@ final class PlanDeclarationForm extends Component
             'patterns' => $this->showModal ? $this->patterns : collect(), // @phpstan-ignore property.notFound
             'results' => $this->showModal ? $this->searchResults : null, // @phpstan-ignore property.notFound
         ]);
+    }
+
+    private function showRefusal(PlanRefusal $refusal): void
+    {
+        $field = match ($refusal) {
+            PlanRefusal::Duplicate => 'description',
+            PlanRefusal::UntrackedAccount => 'accountId',
+            PlanRefusal::HiddenCategory => 'categoryId',
+            PlanRefusal::StartNotAfterToday, PlanRefusal::StartInPast => 'startDate',
+            PlanRefusal::RecurringOff, PlanRefusal::PayCycleIncome => null,
+        };
+
+        if ($field === null) {
+            Flux::toast(text: $refusal->message(), variant: 'warning');
+            $this->showModal = false;
+
+            return;
+        }
+
+        $this->addError($field, $refusal === PlanRefusal::Duplicate
+            ? ($this->kind === self::KIND_INCOME ? __('This income already exists on that account.') : __('This bill already exists on that account.'))
+            : $refusal->message());
     }
 
     /** @return array<string, mixed> */

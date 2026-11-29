@@ -83,7 +83,7 @@ it('locks the transaction before the occurrences on every payment path', functio
                 'user_id' => $this->user->id,
                 'type' => SuggestionType::RecurringTransaction,
                 'payload' => [
-                    'account_id' => $this->account->id, 'amount' => 1000, 'direction' => 'debit', 'clean_description' => 'Gym',
+                    'account_id' => $this->account->id, 'amount' => 1000, 'direction' => 'debit', 'clean_description' => 'Gym membership',
                     'start_date' => '2026-01-15', 'frequency' => 'every-month', 'matched_transaction_ids' => array_map(fn (Transaction $t): int => $t->id, $suggested),
                 ],
             ]), $this->user, null),
@@ -91,7 +91,7 @@ it('locks the transaction before the occurrences on every payment path', functio
                 'user_id' => $this->user->id,
                 'type' => SuggestionType::RecurringTransaction,
                 'payload' => [
-                    'account_id' => $this->account->id, 'amount' => 1000, 'direction' => 'debit', 'clean_description' => 'Gym',
+                    'account_id' => $this->account->id, 'amount' => 1000, 'direction' => 'debit', 'clean_description' => 'Gym membership',
                     'start_date' => '2026-01-15', 'frequency' => 'every-month', 'matched_transaction_ids' => array_map(fn (Transaction $t): int => $t->id, $suggested),
                 ],
             ]), $this->user, App\Models\Category::factory()->for($this->user)->create()->id),
