@@ -6,9 +6,12 @@ namespace App\Services\CsvImport;
 
 use App\DTOs\CsvFormat;
 use App\Enums\CsvAccountRefusal;
+use App\Enums\CsvMappingRefusal;
+use App\Enums\CsvSignConvention;
 use App\Enums\ImportPreset;
 use App\Exceptions\CsvPreparationException;
 use App\Models\Account;
+use App\Models\BankImport;
 use App\Models\User;
 use Throwable;
 
@@ -42,6 +45,39 @@ final readonly class CsvImportPreparer
     public function accepts(User $user, Account $account): bool
     {
         return $this->refusalFor($user, $account) === null;
+    }
+
+    /**
+     * Why the mapping cannot be imported, or null: a date column, either one signed amount column or debit and
+     * credit columns (not both, not neither), and a type column when the sign comes from one.
+     *
+     * @param  array<string, string|null>  $mapping
+     */
+    public function mappingRefusal(array $mapping): ?CsvMappingRefusal
+    {
+        $filled = static fn (string $field): bool => ($mapping[$field] ?? '') !== '';
+        $signed = $filled(CsvColumnMapper::FIELD_AMOUNT);
+        $split = $filled(CsvColumnMapper::FIELD_DEBIT) || $filled(CsvColumnMapper::FIELD_CREDIT);
+
+        return match (true) {
+            ! $filled(CsvColumnMapper::FIELD_DATE) => CsvMappingRefusal::NoDateColumn,
+            ! $signed && ! $split => CsvMappingRefusal::NoAmountColumn,
+            $signed && $split => CsvMappingRefusal::BothAmountColumns,
+            ($mapping[CsvFormat::KEY_SIGN] ?? null) === CsvSignConvention::TypeColumn->value && ! $filled(CsvFormat::TYPE_COLUMN) => CsvMappingRefusal::NoTypeColumn,
+            default => null,
+        };
+    }
+
+    /** Whether the rows to skip leave no line of the file to import. */
+    public function skipLeavesNoRows(?CsvFormat $format, int $lines): bool
+    {
+        return ($format->skipRows ?? 0) >= $lines;
+    }
+
+    /** How many of the import's rows could not be read with its format. */
+    public function unreadableRows(BankImport $bankImport): int
+    {
+        return $bankImport->rows()->invalid()->count();
     }
 
     /**

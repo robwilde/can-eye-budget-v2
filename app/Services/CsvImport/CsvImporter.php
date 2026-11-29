@@ -6,7 +6,7 @@ namespace App\Services\CsvImport;
 
 use App\DTOs\CsvFormat;
 use App\Enums\BankImportStatus;
-use App\Enums\CsvSignConvention;
+use App\Enums\CsvMappingRefusal;
 use App\Enums\ImportPreset;
 use App\Exceptions\CsvPreparationException;
 use App\Jobs\ImportCsvTransactionsJob;
@@ -96,7 +96,7 @@ final readonly class CsvImporter
             $this->assertEveryRowReadable($bankImport);
         }
 
-        if ($preset->usesBankMapping() && ($strict || ! $bankImport->rows()->invalid()->exists())) {
+        if ($preset->usesBankMapping() && ($strict || $this->preparer->unreadableRows($bankImport) === 0)) {
             Account::query()->where('user_id', $user->id)->whereKey($account->id)->update(['column_mapping' => $mapping]);
         }
 
@@ -112,7 +112,7 @@ final readonly class CsvImporter
             throw $this->unreadable(__('That file has no transactions to import.'));
         }
 
-        $invalid = $bankImport->rows()->invalid()->count();
+        $invalid = $this->preparer->unreadableRows($bankImport);
 
         if ($invalid > 0) {
             throw $this->unreadable(trans_choice(':count row could not be read with the detected format settings.|:count rows could not be read with the detected format settings.', $invalid));
@@ -146,21 +146,15 @@ final readonly class CsvImporter
      */
     private function ensureMappable(array $mapping): void
     {
-        $filled = static fn (string $field): bool => ($mapping[$field] ?? '') !== '';
+        $message = match ($this->preparer->mappingRefusal($mapping)) {
+            CsvMappingRefusal::NoDateColumn => __('No date column could be found in that file.'),
+            CsvMappingRefusal::NoAmountColumn, CsvMappingRefusal::BothAmountColumns => __('No single amount column, or debit and credit columns, could be found in that file.'),
+            CsvMappingRefusal::NoTypeColumn => __('No transaction type column could be found in that file.'),
+            null => null,
+        };
 
-        if (! $filled(CsvColumnMapper::FIELD_DATE)) {
-            throw $this->unreadable(__('No date column could be found in that file.'));
-        }
-
-        $signed = $filled(CsvColumnMapper::FIELD_AMOUNT);
-        $split = $filled(CsvColumnMapper::FIELD_DEBIT) || $filled(CsvColumnMapper::FIELD_CREDIT);
-
-        if ($signed === $split) {
-            throw $this->unreadable(__('No single amount column, or debit and credit columns, could be found in that file.'));
-        }
-
-        if (($mapping[CsvFormat::KEY_SIGN] ?? null) === CsvSignConvention::TypeColumn->value && ! $filled(CsvFormat::TYPE_COLUMN)) {
-            throw $this->unreadable(__('No transaction type column could be found in that file.'));
+        if ($message !== null) {
+            throw $this->unreadable($message);
         }
     }
 
@@ -175,7 +169,7 @@ final readonly class CsvImporter
             throw $this->unreadable(__('That file could not be read as a CSV.'));
         }
 
-        if ((CsvFormat::fromMapping($mapping)->skipRows ?? 0) >= $lines) {
+        if ($this->preparer->skipLeavesNoRows(CsvFormat::fromMapping($mapping), $lines)) {
             throw $this->unreadable(__('That file has no transactions to import.'));
         }
     }

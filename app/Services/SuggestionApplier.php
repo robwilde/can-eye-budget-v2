@@ -9,8 +9,10 @@ use App\Enums\CategorySource;
 use App\Enums\PayFrequency;
 use App\Enums\PlannedTransactionStatus;
 use App\Enums\PlanOrigin;
+use App\Enums\PlanStartPolicy;
 use App\Enums\SuggestionStatus;
 use App\Enums\TransactionDirection;
+use App\Exceptions\PlanWriteRefusedException;
 use App\Models\AnalysisSuggestion;
 use App\Models\Payee;
 use App\Models\PlannedTransaction;
@@ -19,6 +21,7 @@ use App\Models\User;
 use App\Services\Payees\PayeeConfirmer;
 use App\Services\Recurring\OccurrencePaymentRecorder;
 use App\Services\Recurring\PlanTypeClassifier;
+use App\Services\Recurring\PlanWriter;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -34,6 +37,7 @@ final readonly class SuggestionApplier
     public function __construct(
         private PayCycleConfigurator $payCycleConfigurator,
         private PayeeConfirmer $payeeConfirmer,
+        private PlanWriter $plans,
     ) {}
 
     /**
@@ -81,6 +85,10 @@ final readonly class SuggestionApplier
     }
 
     /**
+     * Creates the series the detector found, with the date of its first charge as its start, through the
+     * plan writer's rules.
+     *
+     * @throws PlanWriteRefusedException
      * @throws Throwable
      */
     public function applyRecurringTransaction(
@@ -88,16 +96,15 @@ final readonly class SuggestionApplier
         User $user,
         ?int $categoryId,
     ): PlannedTransaction {
-        return DB::transaction(function () use ($suggestion, $user, $categoryId): PlannedTransaction {
-            $payload = $suggestion->payload;
-            $type = app(PlanTypeClassifier::class)->classify(
-                (string) $payload['clean_description'],
-                TransactionDirection::from($payload['direction']),
-                $this->isFlatCardCharge($payload['matched_transaction_ids'] ?? [], $user),
-            );
+        $payload = $suggestion->payload;
+        $type = app(PlanTypeClassifier::class)->classify(
+            (string) $payload['clean_description'],
+            TransactionDirection::from($payload['direction']),
+            $this->isFlatCardCharge($payload['matched_transaction_ids'] ?? [], $user),
+        );
 
-            $planned = PlannedTransaction::create([
-                'user_id' => $user->id,
+        return DB::transaction(function () use ($suggestion, $user, $categoryId, $payload, $type): PlannedTransaction {
+            $planned = $this->plans->create($user, [
                 'account_id' => $payload['account_id'],
                 'amount' => $payload['amount'],
                 'direction' => $payload['direction'],
@@ -109,7 +116,7 @@ final readonly class SuggestionApplier
                 'frequency' => $payload['frequency'],
                 'status' => PlannedTransactionStatus::Active,
                 'category_id' => $categoryId,
-            ]);
+            ], null, PlanStartPolicy::Anchored);
 
             $matchedIds = $payload['matched_transaction_ids'] ?? [];
 

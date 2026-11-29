@@ -20,6 +20,7 @@ final readonly class TransactionWriteOptions
      * @param  string|null  $idempotencyKey  a create with a key already used returns the row the key made
      * @param  int  $attempts  how often the write is tried again after a deadlock or lock timeout
      * @param  Closure(Transaction): void|null  $guard  the caller's own checks, run on the locked row before anything is written
+     * @param  int|null  $plannedTransactionId  a create records this plan's occurrence: the row is born linked to the plan, so ingest matches it to nothing else and fires no event
      * @param  Closure(Transaction): void|null  $within  more writes that must commit or roll back with this one, run with the written row
      */
     public function __construct(
@@ -29,5 +30,6 @@ final readonly class TransactionWriteOptions
         public int $attempts = 1,
         public ?Closure $guard = null,
         public ?Closure $within = null,
+        public ?int $plannedTransactionId = null,
     ) {}
 }

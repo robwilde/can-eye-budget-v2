@@ -18,6 +18,7 @@ enum PlanRefusal: string
     case UntrackedAccount = 'untracked-account';
     case HiddenCategory = 'hidden-category';
     case StartNotAfterToday = 'start-not-after-today';
+    case StartInPast = 'start-in-past';
 
     public function message(): string
     {
@@ -28,6 +29,17 @@ enum PlanRefusal: string
             self::UntrackedAccount => __('Pick one of your tracked accounts.'),
             self::HiddenCategory => __('Pick a category that is not hidden.'),
             self::StartNotAfterToday => __('Planned transactions start after today.'),
+            self::StartInPast => __('The first due date cannot be in the past.'),
+        };
+    }
+
+    /** The message for a screen that accepts a detected series, which has no account or category picker. */
+    public function suggestionMessage(): string
+    {
+        return match ($this) {
+            self::UntrackedAccount => __('That series is on an account you do not track.'),
+            self::Duplicate => __('You already have a plan for this series.'),
+            default => $this->message(),
         };
     }
 
@@ -37,7 +49,7 @@ enum PlanRefusal: string
             self::Duplicate => Response::HTTP_CONFLICT,
             self::PayCycleIncome => Response::HTTP_FORBIDDEN,
             self::RecurringOff => Response::HTTP_NOT_FOUND,
-            self::UntrackedAccount, self::HiddenCategory, self::StartNotAfterToday => Response::HTTP_UNPROCESSABLE_ENTITY,
+            self::UntrackedAccount, self::HiddenCategory, self::StartNotAfterToday, self::StartInPast => Response::HTTP_UNPROCESSABLE_ENTITY,
         };
     }
 }
