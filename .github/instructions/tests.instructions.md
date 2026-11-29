@@ -39,8 +39,9 @@ applyTo: "tests/**/*.php"
 - Check existing factory states before manually setting attributes
 
 ## Database
-- `RefreshDatabase` is applied globally via `tests/Pest.php` — never add it per file
+- In `tests/Feature/` and `tests/Browser/`, `RefreshDatabase` is applied via `tests/Pest.php` — never add it per file
 - Feature tests go in `tests/Feature/`, unit tests in `tests/Unit/`
+- `tests/MariaDb/` runs without `RefreshDatabase` against a throwaway MariaDB database whose name ends in `_scratch`; it is skipped unless `MARIADB_TEST_DATABASE` is set
 
 ## Relationship Tests Should Verify
 - Relationship exists and returns correct type
