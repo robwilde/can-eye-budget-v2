@@ -10,7 +10,6 @@ use App\DTOs\TransactionSplitLine;
 use App\Enums\AccountClass;
 use App\Enums\AccountStatus;
 use App\Enums\CleanDescriptionSource;
-use App\Enums\ExclusionSource;
 use App\Enums\PlanAmountStrategy;
 use App\Enums\PlannedTransactionStatus;
 use App\Enums\PlannedTransactionType;
@@ -1310,7 +1309,7 @@ final class TransactionModal extends Component
             PlanRefusal::Duplicate, PlanRefusal::RecurringOff => 'mode',
             PlanRefusal::UntrackedAccount => 'accountId',
             PlanRefusal::HiddenCategory => 'categoryId',
-            PlanRefusal::StartNotAfterToday => 'date',
+            PlanRefusal::StartNotAfterToday, PlanRefusal::StartInPast => 'date',
             PlanRefusal::PayCycleIncome => null,
         };
     }
@@ -1887,25 +1886,10 @@ final class TransactionModal extends Component
             return false;
         }
 
-        app(TransactionWriter::class)->create($this->authenticatedUser(), [
-            'account_id' => (int) $this->accountId,
-            'category_id' => $this->categoryId,
-            'merchant_id' => $this->merchantId,
-            'amount' => $parsed->amount,
-            'direction' => $this->transactionType === 'expense' ? TransactionDirection::Debit->value : TransactionDirection::Credit->value,
-            'description' => $parsed->description,
-            'post_date' => $this->date,
-            'notes' => $this->notes !== '' ? $this->notes : null,
-            'excluded' => $this->excluded,
-            ...$this->currencyAttributes(),
-        ], new TransactionWriteOptions(
-            idempotencyKey: $this->submissionToken,
-            attempts: TransferKinds::TRANSACTION_ATTEMPTS,
-            within: function (Transaction $created): void {
-                $targets = $created->trashed() ? $created->children()->current()->get() : collect([$created]);
-                $targets->each(fn (Transaction $row) => $this->syncChosenTags($row));
-            },
-        ));
+        $this->createSingleTransaction($parsed, within: function (Transaction $created): void {
+            $targets = $created->trashed() ? $created->children()->current()->get() : collect([$created]);
+            $targets->each(fn (Transaction $row) => $this->syncChosenTags($row));
+        });
 
         return true;
     }
@@ -2582,14 +2566,16 @@ final class TransactionModal extends Component
         [$planned, $parsed] = $resolved;
 
         DB::transaction(function () use ($planned, $parsed): void {
+            app(AccountBalanceHistoryBuilder::class)->lockAccounts($this->accountId, $this->transactionType === 'transfer' ? $this->transferToAccountId : null);
+
+            app(PlanWriter::class)->discard($this->authenticatedUser(), $planned);
+
             if ($this->transactionType === 'transfer') {
                 $this->createTransferPair($parsed);
             } else {
                 $this->createSingleTransaction($parsed);
             }
-
-            app(PlanWriter::class)->discard($this->authenticatedUser(), $planned);
-        });
+        }, TransferKinds::TRANSACTION_ATTEMPTS);
 
         return true;
     }
@@ -2704,43 +2690,28 @@ final class TransactionModal extends Component
         return [$debitSide, $creditSide, $parsed];
     }
 
-    private function createSingleTransaction(AmountParseResult $parsed, ?int $plannedTransactionId = null): Transaction
-    {
-        return Transaction::query()->getConnection()->transaction(function () use ($parsed, $plannedTransactionId): Transaction {
-            app(AccountBalanceHistoryBuilder::class)->lockAccounts($this->accountId);
-            $transaction = Transaction::query()->create($this->manualSingleAttributes($parsed, $plannedTransactionId));
-
-            app(AccountBalanceHistoryBuilder::class)->rebuildForTransactions($transaction);
-
-            return $transaction;
-        });
-    }
-
     /**
-     * @return array<string, mixed>
+     * @param  Closure(Transaction): void|null  $within
      */
-    private function manualSingleAttributes(AmountParseResult $parsed, ?int $plannedTransactionId): array
+    private function createSingleTransaction(AmountParseResult $parsed, ?int $plannedTransactionId = null, ?Closure $within = null): Transaction
     {
-        return [
-            'user_id' => auth()->id(),
-            'account_id' => $this->accountId,
+        return app(TransactionWriter::class)->create($this->authenticatedUser(), [
+            'account_id' => (int) $this->accountId,
             'category_id' => $this->categoryId,
             'merchant_id' => $this->merchantId,
-            'locked_fields' => $this->merchantId === null ? null : ['merchant'],
             'amount' => $parsed->amount,
-            'direction' => $this->transactionType === 'expense'
-                ? TransactionDirection::Debit
-                : TransactionDirection::Credit,
+            'direction' => $this->transactionType === 'expense' ? TransactionDirection::Debit->value : TransactionDirection::Credit->value,
             'description' => $parsed->description,
             'post_date' => $this->date,
-            'status' => TransactionStatus::Posted,
-            'source' => TransactionSource::Manual,
             'notes' => $this->notes !== '' ? $this->notes : null,
             'excluded' => $this->excluded,
-            'excluded_source' => $this->excluded ? ExclusionSource::Manual : null,
             ...$this->currencyAttributes(),
-            'planned_transaction_id' => $plannedTransactionId,
-        ];
+        ], new TransactionWriteOptions(
+            idempotencyKey: $this->submissionToken,
+            attempts: TransferKinds::TRANSACTION_ATTEMPTS,
+            within: $within,
+            plannedTransactionId: $plannedTransactionId,
+        ));
     }
 
     /**

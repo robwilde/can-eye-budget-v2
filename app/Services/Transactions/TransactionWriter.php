@@ -97,6 +97,7 @@ final readonly class TransactionWriter
             'excluded_source' => $excluded ? ExclusionSource::Manual : null,
             'currency' => array_key_exists('currency', $data) ? $data['currency'] : $account->currency,
             'exchange_rate' => $data['exchange_rate'] ?? null,
+            'planned_transaction_id' => $options->plannedTransactionId,
         ];
 
         return DB::transaction(function () use ($attributes, $options): Transaction {
