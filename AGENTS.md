@@ -93,7 +93,7 @@ Enforced by `pint.json` (preset `laravel` + strict ruleset) and `tests/Arch.php`
 
 - **PHP ^8.4** (DDEV `8.4`), `ext-bcmath`. **Laravel 12.56**, Livewire 4.2 + Flux 2.13, Fortify 1.36, Horizon 5.45, Spatie LaravelData 4.21, `league/csv` 9.28.
 - **Package manager: npm** (`package-lock.json`; no pnpm/bun). Frontend: Vite 7 + Tailwind v4 (`@tailwindcss/vite`, no `tailwind.config.js`).
-- **DDEV** dev env: nginx-fpm, MariaDB 11.8, Redis 7 addon (queues/cache/Horizon), web `mem_limit 4g`. Playwright Chromium auto-installed on `ddev start`.
+- **DDEV** dev env: nginx-fpm, MariaDB 11.8, Redis 8 addon (queues/cache/Horizon), web `mem_limit 4g`. Playwright Chromium auto-installed on `ddev start`.
 - Quality gates: **Pint** (strict), **PHPStan/larastan level 6** (`paths: app, bootstrap, config, database/{factories,seeders}, routes` — **`tests/` not analysed**), **GrumPHP pre-commit** runs Pint `--test` then PHPStan. Rector is installed but unconfigured.
 
 ## Testing & QA
