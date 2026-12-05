@@ -32,7 +32,7 @@
                     @forelse($section->items as $item)
                         <flux:text size="sm" class="text-zinc-600" wire:key="audit-{{ $key }}-{{ $loop->index }}">{{ $item['label'] }} · {{ $item['detail'] }}</flux:text>
                     @empty
-                        <flux:text size="sm" class="text-zinc-400">{{ __('Nothing found.') }}</flux:text>
+                        <flux:text size="sm" class="text-fg-3">{{ __('Nothing found.') }}</flux:text>
                     @endforelse
                     @if($section->truncated)
                         <flux:text size="sm" class="text-zinc-500" data-testid="audit-truncated">{{ __('Showing the first :shown of :count.', ['shown' => count($section->items), 'count' => $section->count]) }}</flux:text>

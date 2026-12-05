@@ -33,5 +33,5 @@
         <polyline fill="none" stroke="#ef4444" stroke-width="2" vector-effect="non-scaling-stroke" points="{{ $points($trend['current']) }}" data-test="spending-trend-current"/>
     </svg>
 
-    <p class="text-sm text-gray-500">{{ $this->selectedMonth->format('F Y') }} · <span class="text-gray-400">{{ __('last month') }}</span></p>
+    <p class="text-sm text-gray-500">{{ $this->selectedMonth->format('F Y') }} · <span class="text-fg-3">{{ __('last month') }}</span></p>
 </section>

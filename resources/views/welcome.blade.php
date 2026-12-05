@@ -24,6 +24,7 @@
             --ce-teal-soft: #D6EDEF;
             --ce-mustard: #E8B53D;
             --ce-mustard-soft: #F6E3A7;
+            --ce-mustard-text: #F0C45A;
             --ce-cream: #FAF6EC;
             --ce-ink: #1A1816;
             --font-display: 'Fraunces', ui-serif, Georgia, serif;
@@ -58,7 +59,7 @@
         }
 
         .ce-landing .text-mustard {
-            color: var(--ce-mustard);
+            color: var(--ce-mustard-text);
         }
 
         .ce-landing .bg-teal {

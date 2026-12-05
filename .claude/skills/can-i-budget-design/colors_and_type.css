@@ -23,6 +23,7 @@
   --cib-teal-200: #7EC3BC;
   --cib-teal-300: #3FA69B;
   --cib-teal-400: #1E8F85;   /* logo background, core brand */
+  --cib-teal-450: #1A7A71;   /* surface under white text: sidebar, tab bar, auth (white 5.2:1) */
   --cib-teal-500: #16766E;
   --cib-teal-600: #0E5E57;
   --cib-teal-700: #0A4942;
@@ -31,12 +32,12 @@
   --cib-yellow-300: #FFD866;
   --cib-yellow-400: #F8C93A;  /* logo wordmark fill */
   --cib-yellow-500: #E9B81C;  /* deeper lower-half of wordmark */
-  --cib-yellow-600: #B88808;
+  --cib-yellow-600: #8F6A06;
 
   --cib-green-300: #7BE084;
   --cib-green-400: #3DC85A;   /* dollar sign */
   --cib-green-500: #2AAF46;
-  --cib-green-600: #18923A;
+  --cib-green-600: #137A31;
 
   --cib-cream-50: #FFF7E1;    /* eye coin rim */
   --cib-cream-100: #F8E7B8;
