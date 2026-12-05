@@ -5,17 +5,17 @@
 </head>
 <body class="min-h-screen bg-bg-page text-fg-1">
 @php
-    $navItem = 'text-white! hover:text-white! hover:bg-white/10! data-current:bg-cib-yellow-400! data-current:text-cib-black! data-current:border-2! data-current:border-cib-black! data-current:shadow-pop-sm!';
+    $navItem = 'text-white! hover:text-white! hover:bg-cib-teal-500! data-current:bg-cib-yellow-400! data-current:text-cib-black! data-current:border-2! data-current:border-cib-black! data-current:shadow-pop-sm!';
 @endphp
 
-<flux:sidebar sticky collapsible="mobile" class="border-e-2! border-cib-black! bg-cib-teal-400! text-white!">
+<flux:sidebar sticky collapsible="mobile" class="border-e-2! border-cib-black! bg-cib-teal-450! text-white!">
     <flux:sidebar.header>
         <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate/>
         <flux:sidebar.collapse class="lg:hidden"/>
     </flux:sidebar.header>
 
     <flux:sidebar.nav>
-        <flux:sidebar.group :heading="__('Platform')" class="grid">
+        <flux:sidebar.group :heading="__('Platform')" class="grid [&>div:first-child_div]:text-cib-teal-50">
             <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate :class="$navItem">
                 {{ __('Dashboard') }}
             </flux:sidebar.item>

@@ -26,6 +26,7 @@
     --color-cib-teal-200: #7EC3BC;
     --color-cib-teal-300: #3FA69B;
     --color-cib-teal-400: #1E8F85;
+    --color-cib-teal-450: #1A7A71;
     --color-cib-teal-500: #16766E;
     --color-cib-teal-600: #0E5E57;
     --color-cib-teal-700: #0A4942;
@@ -35,13 +36,13 @@
     --color-cib-yellow-300: #FFD866;
     --color-cib-yellow-400: #F8C93A;
     --color-cib-yellow-500: #E9B81C;
-    --color-cib-yellow-600: #B88808;
+    --color-cib-yellow-600: #8F6A06;
 
     /* Brand: green */
     --color-cib-green-300: #7BE084;
     --color-cib-green-400: #3DC85A;
     --color-cib-green-500: #2AAF46;
-    --color-cib-green-600: #18923A;
+    --color-cib-green-600: #137A31;
 
     /* Brand: cream + ink */
     --color-cib-cream-50:  #FFF7E1;
@@ -70,6 +71,7 @@
     --color-money-needed-soft:    #EEF0EF;
     --color-money-planned:        #F1A51C;
     --color-money-planned-soft:   #FCF0D6;
+    --color-money-planned-strong: #8F5B00;
     --color-money-owed-strong:    #C62F34;
     --color-money-available-strong: #137A31;
     --color-money-transfer-strong: #B45309;
@@ -87,6 +89,11 @@
     --color-border-1:      #DBDEDD;
     --color-border-2:      #BCC1C0;
     --color-border-strong: #111111;
+
+    /* AA-safe overrides of Tailwind reds and yellow used by Flux danger buttons, text-red-* and warning callouts */
+    --color-red-500: #DC2626;
+    --color-red-600: #C81E1E;
+    --color-yellow-600: #A16207;
 
     /* Retain accent hooks used by Flux */
     --color-accent:            var(--color-cib-teal-500);
@@ -136,6 +143,12 @@
 
 [data-flux-label] {
     @apply  mb-0! leading-tight!;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: var(--color-fg-3);
+    opacity: 1;
 }
 
 /* CIB: default-state pop-shadow treatment for Flux text-style inputs.
@@ -197,9 +210,9 @@ select:focus[data-flux-control] {
         color: var(--color-fg-3);
         margin-top: 6px;
     }
-    .mcard.owed       .mlabel { color: var(--color-money-owed); }
-    .mcard.owed       .mbadge { background: var(--color-money-owed-soft); color: var(--color-money-owed); }
-    .mcard.owed       .mmoney { color: var(--color-money-owed); }
+    .mcard.owed       .mlabel { color: var(--color-money-owed-strong); }
+    .mcard.owed       .mbadge { background: var(--color-money-owed-soft); color: var(--color-money-owed-strong); }
+    .mcard.owed       .mmoney { color: var(--color-money-owed-strong); }
     .mcard.available  .mlabel { color: var(--color-cib-green-600); }
     .mcard.available  .mbadge { background: var(--color-money-available-soft); color: var(--color-cib-green-600); }
     .mcard.available  .mmoney { color: var(--color-cib-green-600); }
@@ -260,9 +273,9 @@ select:focus[data-flux-control] {
         background: var(--color-cib-n-100); color: var(--color-fg-1);
         border: 2px solid #111;
     }
-    .tx-ico.out { background: var(--color-money-owed-soft); color: var(--color-money-owed); }
+    .tx-ico.out { background: var(--color-money-owed-soft); color: var(--color-money-owed-strong); }
     .tx-ico.inc { background: var(--color-money-available-soft); color: var(--color-cib-green-600); }
-    .tx-ico.plan { background: var(--color-money-planned-soft); color: var(--color-money-planned); }
+    .tx-ico.plan { background: var(--color-money-planned-soft); color: var(--color-money-planned-strong); }
     .tx-ico.xfer { background: var(--color-money-transfer-soft); color: var(--color-money-transfer-strong); }
     .tx-ico svg { width: 18px; height: 18px; }
     /* Merchant brand logo from Context.dev (#465): neutral tile so any logo colour reads. */
@@ -292,9 +305,9 @@ select:focus[data-flux-control] {
         .tx-meta.phone-only { display: block; }
     }
     .tx-amt { font: 900 15px/1 var(--font-display); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-    .tx-amt.out { color: var(--color-money-owed); }
+    .tx-amt.out { color: var(--color-money-owed-strong); }
     .tx-amt.inc { color: var(--color-cib-green-600); }
-    .tx-amt.plan { color: var(--color-money-planned); }
+    .tx-amt.plan { color: var(--color-money-planned-strong); }
     .tx-amt.xfer { color: var(--color-money-transfer-strong); }
     .tx-meta .pill,
     .cluster-head .pill {
@@ -307,7 +320,7 @@ select:focus[data-flux-control] {
         font-size: 11px;
         margin-right: 6px;
     }
-    .tx-meta .pill.plan { background: var(--color-money-planned-soft); color: var(--color-money-planned); }
+    .tx-meta .pill.plan { background: var(--color-money-planned-soft); color: var(--color-money-planned-strong); }
 
     .tx-meta .pill.email { background: var(--color-cib-teal-50); color: var(--color-cib-teal-600); }
 
@@ -322,7 +335,7 @@ select:focus[data-flux-control] {
         color: var(--color-fg-2);
     }
     .email-scan-panel:last-child { border-bottom: 0; }
-    .email-scan-error { color: var(--color-money-owed); font-weight: 700; margin-bottom: 8px; }
+    .email-scan-error { color: var(--color-money-owed-strong); font-weight: 700; margin-bottom: 8px; }
     .email-scan-section { margin-bottom: 10px; }
     .email-scan-section:last-child { margin-bottom: 0; }
     .email-scan-section .cib-label { display: block; margin-bottom: 6px; }
@@ -373,7 +386,7 @@ select:focus[data-flux-control] {
         color: var(--color-fg-2);
     }
     .split-panel:last-child { border-bottom: 0; }
-    .split-error { color: var(--color-money-owed); font-weight: 700; margin-bottom: 8px; }
+    .split-error { color: var(--color-money-owed-strong); font-weight: 700; margin-bottom: 8px; }
     .split-lines { display: flex; flex-direction: column; gap: 6px; }
     .split-line {
         display: grid;
@@ -386,7 +399,7 @@ select:focus[data-flux-control] {
         gap: 12px; margin-top: 10px; flex-wrap: wrap;
     }
     .split-remainder { display: flex; align-items: center; gap: 8px; }
-    .split-remainder-value { font-weight: 700; color: var(--color-money-owed); }
+    .split-remainder-value { font-weight: 700; color: var(--color-money-owed-strong); }
     .split-remainder-value.is-zero { color: var(--color-cib-green-600); }
     .split-buttons { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
@@ -724,7 +737,7 @@ select:focus[data-flux-control] {
     }
     .agenda-group .agenda-head .net { font: 900 13px/1 var(--font-display); }
     .agenda-group .agenda-head .net.pos { color: var(--color-cib-green-600); }
-    .agenda-group .agenda-head .net.neg { color: var(--color-money-owed); }
+    .agenda-group .agenda-head .net.neg { color: var(--color-money-owed-strong); }
     .agenda-group .day-card {
         background: var(--color-bg-surface);
         border: 2px solid var(--color-border-strong);
@@ -736,8 +749,8 @@ select:focus[data-flux-control] {
     .tx-row.planned {
         border-bottom-style: dashed;
     }
-    .tx-row.planned .tx-ico { background: var(--color-money-planned-soft); color: var(--color-money-planned); }
-    .tx-row.planned .tx-amt { color: var(--color-money-planned); }
+    .tx-row.planned .tx-ico { background: var(--color-money-planned-soft); color: var(--color-money-planned-strong); }
+    .tx-row.planned .tx-amt { color: var(--color-money-planned-strong); }
     .tx-row.planned .tx-ico.out { background: var(--color-money-owed-strong); color: var(--color-cib-white); }
     .tx-row.planned .tx-ico.inc { background: var(--color-money-available-strong); color: var(--color-cib-white); }
     .tx-row.planned .tx-amt.out,
@@ -857,14 +870,14 @@ select:focus[data-flux-control] {
         box-shadow: var(--shadow-pop-sm);
     }
     .type-toggle button.active.inc { color: var(--color-cib-green-600); }
-    .type-toggle button.active.out { color: var(--color-money-owed); }
+    .type-toggle button.active.out { color: var(--color-money-owed-strong); }
     .type-toggle button.active.xfr { color: var(--color-cib-teal-600); }
 
     .rule-suggest {
         display: flex;
         align-items: flex-start;
         gap: 10px;
-        background: var(--color-cib-teal-400);
+        background: var(--color-cib-teal-450);
         color: var(--color-cib-white);
         border: 2px solid var(--color-border-strong);
         border-radius: 12px;
@@ -969,7 +982,7 @@ select:focus[data-flux-control] {
         padding: 16px;
         box-shadow: var(--shadow-pop-sm);
     }
-    .cib-card.teal   { background: var(--color-cib-teal-400); color: var(--color-cib-white); }
+    .cib-card.teal   { background: var(--color-cib-teal-450); color: var(--color-cib-white); }
     .cib-card.yellow { background: var(--color-cib-yellow-300); }
 
     .stat-pill {
@@ -985,13 +998,13 @@ select:focus[data-flux-control] {
     .stat-pill-income       { background: var(--color-money-available-soft); }
     .stat-pill-income       .pill-value { color: var(--color-cib-green-600); }
     .stat-pill-posted       { background: var(--color-money-owed-soft); }
-    .stat-pill-posted       .pill-value { color: var(--color-money-owed); }
+    .stat-pill-posted       .pill-value { color: var(--color-money-owed-strong); }
     .stat-pill-planned      { background: var(--color-money-planned-soft); }
-    .stat-pill-planned      .pill-value { color: var(--color-money-planned); }
+    .stat-pill-planned      .pill-value { color: var(--color-money-planned-strong); }
     .stat-pill-buffer-pos   { background: var(--color-cib-teal-100); }
     .stat-pill-buffer-pos   .pill-value { color: var(--color-cib-teal-600); }
     .stat-pill-buffer-neg   { background: var(--color-money-owed-soft); }
-    .stat-pill-buffer-neg   .pill-value { color: var(--color-money-owed); }
+    .stat-pill-buffer-neg   .pill-value { color: var(--color-money-owed-strong); }
     .stat-pill-buffer-empty { background: var(--color-cib-n-100); }
     .stat-pill-buffer-empty .pill-value { color: var(--color-fg-3); font-weight: 700; font-size: 11px; }
     .stat-pill-neutral      { background: var(--color-cib-n-100); }
@@ -1124,7 +1137,7 @@ select:focus[data-flux-control] {
         cursor: pointer;
     }
     .cyc-nav button:hover { background: var(--color-cib-n-100); }
-    .cyc-nav button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .cyc-nav button:disabled { background: var(--color-cib-n-100); color: var(--color-fg-3); cursor: not-allowed; }
 
     .cyc-grid {
         background: var(--color-bg-surface);
@@ -1188,6 +1201,11 @@ select:focus[data-flux-control] {
         z-index: 2;
     }
     .cyc-day.payday { background: var(--color-cib-yellow-400); }
+    .cyc-day.payday .cyc-day-debit,
+    .cyc-day.payday .cyc-day-credit,
+    .cyc-day.payday .cyc-pip.inc .cyc-pip-name,
+    .cyc-day.payday .cyc-pip:not(.is-planned) .cyc-pip-amt,
+    .cyc-day.payday .cyc-pip-more { color: var(--color-cib-ink); }
     .cyc-day.lastpay { background: var(--color-money-available-soft); }
     .cyc-day.active {
         outline: 3px solid var(--color-cib-teal-500);
@@ -1302,7 +1320,7 @@ select:focus[data-flux-control] {
         font-variant-numeric: tabular-nums;
         margin-top: 4px;
     }
-    .cyc-day-debit { color: var(--color-money-owed); }
+    .cyc-day-debit { color: var(--color-money-owed-strong); }
     .cyc-day-credit { color: var(--color-cib-green-600); margin-left: auto; }
     .calendar-page .cyc-day-credit,
     .calendar-page .tx-amt.inc,

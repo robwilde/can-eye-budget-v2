@@ -199,7 +199,7 @@
     >
         <template x-if="open && search.length < 3 && recent.length > 0">
             <div data-testid="recent-categories">
-                <div class="px-3 pt-2 text-xs font-medium uppercase tracking-wide text-zinc-400">{{ __('Recently used') }}</div>
+                <div class="px-3 pt-2 text-xs font-medium uppercase tracking-wide text-fg-3">{{ __('Recently used') }}</div>
                 <template x-for="item in recent" :key="'recent-' + item.id">
                     <button
                         type="button"
@@ -223,13 +223,13 @@
         </template>
 
         <template x-if="open && search.length < 3">
-            <div class="px-3 py-2 text-sm text-zinc-400">
+            <div class="px-3 py-2 text-sm text-fg-3">
                 Type 3+ characters to search...
             </div>
         </template>
 
         <template x-if="open && search.length >= 3 && filtered.length === 0">
-            <div class="px-3 py-2 text-sm text-zinc-400">
+            <div class="px-3 py-2 text-sm text-fg-3">
                 No categories found
             </div>
         </template>

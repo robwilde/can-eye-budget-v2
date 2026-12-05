@@ -24,7 +24,7 @@ it('renders the new teal sidebar with brand block', function () {
     $response->assertOk();
     $response->assertSee('Can I Budget', false);
     $response->assertSee('AU · Personal', false);
-    $response->assertSee('bg-cib-teal-400', false);
+    $response->assertSee('bg-cib-teal-450', false);
 });
 
 it('shows a payday chip with days until next pay', function () {

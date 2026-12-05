@@ -128,7 +128,8 @@ Mobile rules:
 
 - **Primary:** Teal `--cib-teal-400 #1E8F85` — the logo background. Used for the brand mark, primary buttons, active states, progress fills.
 - **Accent:** Yellow `--cib-yellow-400 #F8C93A` — sparingly; highlights, celebratory toasts, "nice one" moments.
-- **Money semantic:** red `#E5484D` (owed), green `#2AAF46` (available), neutral dark (needed), amber `#F1A51C` (planned/suggested).
+- **Money semantic:** red `#E5484D` (owed), green `#2AAF46` (available), neutral dark (needed), amber `#F1A51C` (planned/suggested). These are fills. **Text** uses the `-strong` tokens (`--color-money-owed-strong #C62F34`, `--color-cib-green-600 #137A31`, `--color-money-planned-strong #8F5B00`) to reach WCAG AA.
+- **Contrast (AA, #1056):** all text is 4.5:1 or better on the light theme. White text sits on `--cib-teal-450 #1A7A71` (sidebar, tab bar, auth); `--cib-teal-400` stays for fills and focus rings. Changed tokens: `cib-green-600 #18923A → #137A31`, `cib-yellow-600 #B88808 → #8F6A06`, new `cib-teal-450` and `money-planned-strong`; Tailwind `red-500 #FB2C36 → #DC2626`, `red-600 #E7000B → #C81E1E`, `yellow-600 #D08700 → #A16207`. Placeholders use `fg-3`. Check new colours against these before adding them.
 - **Neutrals:** warm greys with a slight green undertone so teal and neutrals sit in the same family.
 - **Dark mode** — *aspirational, not shipped.* Tokens exist (`.dark` block in `colors_and_type.css`) but the app was designed **light-only**; the Theme choice (#731) was removed in #1055 until a dark design exists. If dark mode is revived, backgrounds are deep teal-tinted near-black (`#0B1513`) — never pure `#000`, never cool blue-black.
 

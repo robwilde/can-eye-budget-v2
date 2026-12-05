@@ -15,7 +15,7 @@
         />
         <div class="flex flex-col leading-tight truncate in-data-flux-sidebar-collapsed-desktop:hidden">
             <span class="font-display text-sm font-black text-white">Can I Budget</span>
-            <span class="text-xs text-white/70">AU · Personal</span>
+            <span class="text-xs text-cib-teal-50">AU · Personal</span>
         </div>
     </a>
 @else
