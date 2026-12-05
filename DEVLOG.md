@@ -1,6 +1,32 @@
 # Dev Log
 
 
+## 2026-12-05 — Issue #1026: staging Redis upgraded to `redis:8-alpine`
+
+### The Change
+
+`can-eye-redis` moved from `redis:7-alpine` (7.4.12) to `redis:8-alpine` (8.12.1), so staging matches local DDEV after #1024 / #1025. The image is a field on the Dokploy Redis service, not a repository file, so this was configuration in Dokploy, not a commit. The records in `docs/dokploy-staging-plan.md` were updated in #1059.
+
+**Files modified:**
+- `docs/dokploy-staging-plan.md` — Redis 8 in the topology table, the `.ddev` description, the service section, the as-built row and prerequisite 5
+- `AGENTS.md`, `agent-os/product/tech-stack.md` — the stale "Redis 7" mentions
+
+### The Reasoning
+
+- **Producers stopped, queues drained, then paused.** `can-eye-scheduler` was stopped first. `queue:monitor redis:default,redis:enrichment,redis_long:statements` showed pending, delayed and reserved at 0 on repeated polls with Horizon still running, because a paused Horizon does not drain. Then `horizon:pause`.
+- **A backup was taken before the switch.** `SAVE`, then a copy of `/data/dump.rdb` (8919 bytes, sha256 `5b1f1d4b7fcb5c04575e4ed964fc49ce8a1657e868d2ab8ff0aabeb33681372e`). Redis 8 cannot be rolled back onto Redis 7 once it has written its own files, so this copy is the only way back, and it loses everything written since.
+- **Resume before verifying.** `horizon:continue` came before the status and job checks, because a paused Horizon reports non-zero from `horizon:status` and runs nothing.
+- **The floating tag moved.** `redis:8-alpine` resolved to 8.12.1, newer than the 8.10.3 that DDEV runs.
+
+### Verification
+
+- Redis 8.12.1 loaded the 7.4.12 RDB; `dbSize` 21 before and after; password still set, no external port, volume unchanged.
+- `/up` 200; `horizon:status` "running"; `horizon:liveness` alive.
+- A queued `cache:forget` job ran end to end (`RUNNING`, then `16.39ms DONE`), and the key it removed was gone within 3 s.
+- Scheduler restarted and healthy; its heartbeat advanced. Queues at 0 afterwards.
+- Port 6379 refused connections from the maintainer's LAN, and the Swarm service publishes no ports.
+- The Sentry `horizon-status` monitor was not muted (no token here), so a check-in may have failed while Horizon was paused.
+
 ## 2026-09-19 — Issue #375 closed: staging is provisioned and live on Dokploy
 
 ### The Change

@@ -123,7 +123,7 @@ The root `Dockerfile`, `.dockerignore`, and `docker/` configs are on `develop` (
 | `can-eye-horizon`   | Application           | Reuse the same root `Dockerfile`; do not use Nixpacks                    | Same Dockerfile as `can-eye-web`                |
 | `can-eye-scheduler` | Application           | Reuse the same root `Dockerfile`; do not use Nixpacks                    | Same Dockerfile as `can-eye-web`                |
 | `can-eye-mariadb`   | Managed MariaDB/MySQL | Managed MariaDB 11.8 image; neither Nixpacks nor a repository Dockerfile | Create the managed database service and volume  |
-| `can-eye-redis`     | Managed Redis         | Managed Redis 7.x image; neither Nixpacks nor a repository Dockerfile    | Create the managed Redis service                |
+| `can-eye-redis`     | Managed Redis         | Managed Redis 8.x image; neither Nixpacks nor a repository Dockerfile    | Create the managed Redis service                |
 
 This is the cleanest match to the reference records, where all three Application records have `buildType=dockerfile` and `dockerfile=Dockerfile`. The one
 authored Dockerfile builds the Vite assets and provides the PHP 8.4 HTTP runtime; the Horizon and scheduler services reuse that image unchanged and are
@@ -175,7 +175,7 @@ Evidence from the repository:
 - `composer.json` requires PHP `^8.4`, Laravel `^12.56.0`, and `laravel/horizon` `^5.45.5`.
 - `package.json` exposes only `vite build` and `vite` scripts. It does not define a production frontend server.
 - `.ddev/config.yaml` uses PHP 8.4, nginx-fpm, and MariaDB 11.8 locally.
-- `.ddev/docker-compose.redis.yaml` uses Redis 7 and exposes Redis only to the local network.
+- `.ddev/docker-compose.redis.yaml` uses Redis 8 and exposes Redis only to the local network.
 - `.env.example` selects `SESSION_DRIVER=database`, `QUEUE_CONNECTION=redis`, `CACHE_STORE=redis`, `REDIS_HOST=redis`, and `FILESYSTEM_DISK=local`.
 - `bootstrap/app.php` schedules `horizon:snapshot` every five minutes and `app:sync-redbark-feeds` every six hours with overlap protection.
 - `routes/console.php` schedules Redbark stuck-sync cleanup every five minutes and `app:expire-redbark-holds`
@@ -294,7 +294,7 @@ MariaDB, or Redis. Attach it **after** the first successful migration — see th
 ### Service: can-eye-redis
 
 - Create a managed Redis service in the same project and environment.
-- Use Redis 7.x to match local configuration.
+- Use Redis 8.x to match local configuration.
 - Do not expose an external Redis port.
 - Generate a password if the Dokploy Redis service supports authentication and use the internal hostname shown by Dokploy.
 - Give this staging instance a dedicated key namespace through `REDIS_PREFIX`, `CACHE_PREFIX`, and `HORIZON_PREFIX` so it cannot collide with another
@@ -578,7 +578,7 @@ Provisioned and verified on 2026-09-19 from `develop` @`cc1dc9c` into project `c
 
 | Subject | As built |
 |---|---|
-| Services | `can-eye-mariadb` `X4MK_mHK0gMyn9Sg-Xwq1` (`mariadb:11.8`), `can-eye-redis` `OGVmQ-witG-74N7u1rcD7` (`redis:7-alpine`), `can-eye-web` `j8vSCf0xpvvjqZX4qSuvV`, `can-eye-horizon` `Bdm2VXQNOEw3XLTiKifLY`, `can-eye-scheduler` `7uGVD8v6ICPOdOMG47DJ2` |
+| Services | `can-eye-mariadb` `X4MK_mHK0gMyn9Sg-Xwq1` (`mariadb:11.8`), `can-eye-redis` `OGVmQ-witG-74N7u1rcD7` (`redis:8-alpine`, upgraded from `redis:7-alpine` on 2026-12-05, #1026), `can-eye-web` `j8vSCf0xpvvjqZX4qSuvV`, `can-eye-horizon` `Bdm2VXQNOEw3XLTiKifLY`, `can-eye-scheduler` `7uGVD8v6ICPOdOMG47DJ2` |
 | Source and build | All three Applications: `sourceType=git` (public clone, branch `develop`, build path `/`), `buildType=dockerfile`, `dockerfile=Dockerfile`, 1 replica, `healthCheckSwarm: null`, **`command: null`** |
 | Role argv | `docker.getConfig` on all three containers: `Entrypoint=[/usr/local/bin/entrypoint.sh]`, `Cmd=null`, `Health=healthy`. The horizon process table shows `php artisan horizon` with no Dokploy command set — #430's dispatch chose it |
 | Migrations | 51 applied by `web` alone; the horizon and scheduler logs contain zero occurrences of `migrat` |
@@ -644,7 +644,7 @@ Prerequisites 1 through 5 are satisfied by the deployment recorded above. 6 onwa
    that same fail-open class — `config/session.php` carries no default of its own — so both of those must be set explicitly to be safe. `CACHE_STORE` and
    `APP_KEY` are a separate category again: first-boot preconditions, covered in step 8 of the deployment sequence.
 4. Satisfied: the managed MariaDB is `mariadb:11.8` at internal host `can-eye-mariadb-yuriat`, database `can_eye_budget_staging`, no external port.
-5. Satisfied: the managed Redis is `redis:7-alpine` at internal host `can-eye-redis-ltjrpq`, password authentication, no external port.
+5. Satisfied: the managed Redis is `redis:8-alpine` (upgraded from `redis:7-alpine` on 2026-12-05, #1026) at internal host `can-eye-redis-ltjrpq`, password authentication, no external port.
 6. Choose the mail sandbox and external integration policy, and decide whether staging should exercise Redbark/Gmail/GitHub integrations or keep them
    disabled until credentials and callback URLs are approved.
 7. After the source is accessible, inspect the reference `compare-build` Dockerfiles directly in Dokploy or GitHub and reconcile entrypoints, health checks, and

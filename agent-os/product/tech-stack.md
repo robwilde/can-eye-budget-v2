@@ -20,7 +20,7 @@
 
 ## Cache / Queue
 
-- Redis 7
+- Redis 8
 
 ## API Integration
 
