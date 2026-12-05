@@ -1,16 +1,10 @@
 <div class="space-y-4" data-test="onboarding-preferences-step">
     <div class="space-y-2">
         <flux:heading size="xl">{{ __('Set your preferences') }}</flux:heading>
-        <flux:text>{{ __('Pick how the app looks and which currency and timezone it uses. You can change all of this later under Settings > Preferences.') }}</flux:text>
+        <flux:text>{{ __('Pick your language, currency and timezone. You can change all of this later under Settings > Preferences.') }}</flux:text>
     </div>
 
     <form wire:submit="save" class="space-y-6">
-        <flux:select wire:model="theme" :label="__('Theme')" data-test="onboarding-theme">
-            @foreach(App\Enums\Theme::cases() as $option)
-                <flux:select.option value="{{ $option->value }}">{{ __($option->label()) }}</flux:select.option>
-            @endforeach
-        </flux:select>
-
         <flux:select wire:model="locale" :label="__('Language')" data-test="onboarding-locale">
             @foreach(App\Enums\SupportedLocale::cases() as $option)
                 <flux:select.option value="{{ $option->value }}">{{ $option->label() }}</flux:select.option>

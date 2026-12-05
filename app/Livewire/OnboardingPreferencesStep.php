@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Enums\SupportedLocale;
-use App\Enums\Theme;
 use App\Models\User;
 use App\Support\Currencies;
 use DateTimeZone;
@@ -15,13 +14,11 @@ use Illuminate\View\View;
 use Livewire\Component;
 
 /**
- * Onboarding step after the pay cycle: theme, language, base currency, timezone and month start,
+ * Onboarding step after the pay cycle: language, base currency, timezone and month start,
  * written through the same preference store and user columns as the Preferences page.
  */
 final class OnboardingPreferencesStep extends Component
 {
-    public string $theme = 'system';
-
     public string $locale = 'en';
 
     public string $baseCurrency = 'AUD';
@@ -34,7 +31,6 @@ final class OnboardingPreferencesStep extends Component
     {
         $user = $this->user();
 
-        $this->theme = $user->preferences->theme->value;
         $this->locale = ($user->preferences->locale ?? SupportedLocale::tryFrom(mb_substr(app()->getLocale(), 0, 2)) ?? SupportedLocale::English)->value;
         $this->baseCurrency = $user->base_currency;
         $this->timezone = $user->timezone ?? '';
@@ -44,7 +40,6 @@ final class OnboardingPreferencesStep extends Component
     public function save(): void
     {
         $validated = $this->validate([
-            'theme' => ['required', Rule::enum(Theme::class)],
             'locale' => ['required', Rule::enum(SupportedLocale::class)],
             'baseCurrency' => ['required', 'string', Rule::in(Currencies::codes())],
             'timezone' => ['nullable', 'string', Rule::in(DateTimeZone::listIdentifiers())],
@@ -53,7 +48,7 @@ final class OnboardingPreferencesStep extends Component
 
         $user = $this->user();
         $allowed = $user->preferences->allowedCurrencies;
-        $preferences = ['theme' => $validated['theme'], 'locale' => $validated['locale']];
+        $preferences = ['locale' => $validated['locale']];
 
         if ($allowed !== [] && ! in_array($validated['baseCurrency'], $allowed, true)) {
             $preferences['allowedCurrencies'] = [$validated['baseCurrency'], ...$allowed];
@@ -68,7 +63,6 @@ final class OnboardingPreferencesStep extends Component
             $user->updatePreferences($preferences);
         });
 
-        $this->dispatch('theme-changed', theme: $validated['theme']);
         $this->dispatch('onboarding-preferences-done');
     }
 

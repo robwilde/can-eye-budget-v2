@@ -14,7 +14,7 @@ test('returns default preferences when the column is null', function () {
     $preferences = $user->fresh()->preferences;
 
     expect($preferences)->toBeInstanceOf(UserPreferences::class)
-        ->and($preferences->theme)->toBe(Theme::System)
+        ->and($preferences->theme)->toBe(Theme::Light)
         ->and($preferences->previewFeatures)->toBeFalse()
         ->and($preferences->rulePromptEnabled)->toBeTrue();
 });
@@ -96,7 +96,7 @@ test('falls back to defaults for stored values that are no longer valid', functi
 
     $preferences = $user->fresh()->preferences;
 
-    expect($preferences->theme)->toBe(Theme::System)
+    expect($preferences->theme)->toBe(Theme::Light)
         ->and($preferences->defaultPeriod)->toBe(TransactionPeriod::ThisMonth)
         ->and($preferences->previewFeatures)->toBeTrue();
 });

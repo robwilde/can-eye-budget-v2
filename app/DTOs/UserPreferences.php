@@ -26,7 +26,7 @@ final class UserPreferences extends Dto
      * @param  list<string>  $reportSectionOrder  ReportSection keys in the order the user arranged the reports page; read through ReportSection::ordered().
      */
     public function __construct(
-        public readonly Theme $theme = Theme::System,
+        public readonly Theme $theme = Theme::Light,
         public readonly ?SupportedLocale $locale = null,
         public readonly TransactionPeriod $defaultPeriod = TransactionPeriod::ThisMonth,
         public readonly bool $rulePromptEnabled = true,
