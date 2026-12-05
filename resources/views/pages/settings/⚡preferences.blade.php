@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\SupportedLocale;
-use App\Enums\Theme;
 use App\Enums\TransactionPeriod;
 use App\Models\User;
 use App\Support\Currencies;
@@ -14,8 +13,6 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Preferences')] class extends Component {
-    public string $theme = 'system';
-
     public string $locale = 'en';
 
     public string $baseCurrency = 'AUD';
@@ -42,7 +39,6 @@ new #[Title('Preferences')] class extends Component {
         $preferences = $user->preferences;
         $until = $preferences->rulePromptHiddenUntil;
 
-        $this->theme = $preferences->theme->value;
         $this->locale = ($preferences->locale ?? SupportedLocale::tryFrom(mb_substr(app()->getLocale(), 0, 2)) ?? SupportedLocale::English)->value;
         $this->baseCurrency = $user->base_currency;
         $this->timezone = $user->timezone ?? '';
@@ -76,7 +72,6 @@ new #[Title('Preferences')] class extends Component {
     public function save(): void
     {
         $validated = $this->validate([
-            'theme' => ['required', Rule::enum(Theme::class)],
             'locale' => ['required', Rule::enum(SupportedLocale::class)],
             'baseCurrency' => ['required', 'string', Rule::in(Currencies::codes())],
             'timezone' => ['nullable', 'string', Rule::in(DateTimeZone::listIdentifiers())],
@@ -89,7 +84,6 @@ new #[Title('Preferences')] class extends Component {
         $user = Auth::user();
         $allowed = $user->preferences->allowedCurrencies;
         $preferences = [
-            'theme' => $validated['theme'],
             'locale' => $validated['locale'],
             'defaultPeriod' => $validated['defaultPeriod'],
             'previewFeatures' => $validated['previewFeatures'],
@@ -120,7 +114,6 @@ new #[Title('Preferences')] class extends Component {
 
         $this->storedRulePromptEnabled = $validated['rulePromptEnabled'];
 
-        $this->dispatch('theme-changed', theme: $validated['theme']);
         $this->dispatch('preferences-updated');
     }
 
@@ -139,12 +132,6 @@ new #[Title('Preferences')] class extends Component {
 
     <x-pages::settings.layout :heading="__('Preferences')" :subheading="__('How the app behaves for you')">
         <form wire:submit="save" class="my-6 w-full space-y-6">
-            <flux:select wire:model="theme" :label="__('Theme')" data-test="preferences-theme">
-                @foreach(App\Enums\Theme::cases() as $option)
-                    <flux:select.option value="{{ $option->value }}">{{ __($option->label()) }}</flux:select.option>
-                @endforeach
-            </flux:select>
-
             <flux:select wire:model="locale" :label="__('Language')" data-test="preferences-locale">
                 @foreach(App\Enums\SupportedLocale::cases() as $option)
                     <flux:select.option value="{{ $option->value }}">{{ $option->label() }}</flux:select.option>

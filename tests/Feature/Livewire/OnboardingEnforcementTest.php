@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 use App\Enums\AuditOutcome;
 use App\Enums\PayFrequency;
-use App\Enums\Theme;
 use App\Livewire\ConnectBank;
 use App\Livewire\OnboardingPreferencesStep;
 use App\Models\AuditEvent;
@@ -113,7 +112,6 @@ it('saves the onboarding preferences to the preference store with an audit event
     $otherBefore = $other->fresh()->getAttributes();
 
     Livewire::actingAs($user)->test(OnboardingPreferencesStep::class)
-        ->set('theme', 'dark')
         ->set('timezone', 'Australia/Perth')
         ->set('baseCurrency', 'NZD')
         ->set('monthStartDay', 12)
@@ -124,8 +122,7 @@ it('saves the onboarding preferences to the preference store with an audit event
     $fresh = $user->fresh();
     $event = AuditEvent::query()->where('action', 'livewire.onboarding-preferences-step.save')->sole();
 
-    expect($fresh->preferences->theme)->toBe(Theme::Dark)
-        ->and($fresh->timezone)->toBe('Australia/Perth')
+    expect($fresh->timezone)->toBe('Australia/Perth')
         ->and($fresh->base_currency)->toBe('NZD')
         ->and($fresh->month_start_day)->toBe(12)
         ->and($event->user_id)->toBe($user->id)
@@ -137,24 +134,24 @@ it('rejects an unknown timezone in the onboarding step and saves nothing', funct
     $user = User::factory()->unonboarded()->create();
 
     Livewire::actingAs($user)->test(OnboardingPreferencesStep::class)
-        ->set('theme', 'dark')
         ->set('timezone', 'Mars/Base')
         ->call('save')
         ->assertHasErrors(['timezone'])
         ->assertNotDispatched('onboarding-preferences-done');
 
-    expect($user->fresh()->preferences->theme)->toBe(Theme::System);
+    expect($user->fresh()->timezone)->toBeNull();
 });
 
 it('skips the preference step without saving anything', function () {
     $user = User::factory()->unonboarded()->create();
+    $before = $user->fresh()->getAttributes();
 
     Livewire::actingAs($user)->test(OnboardingPreferencesStep::class)
-        ->set('theme', 'dark')
+        ->set('timezone', 'Australia/Perth')
         ->call('skip')
         ->assertDispatched('onboarding-preferences-done');
 
-    expect($user->fresh()->preferences->theme)->toBe(Theme::System);
+    expect($user->fresh()->getAttributes())->toBe($before);
 });
 
 it('backfills onboarded_at for users who finished bank setup', function () {

@@ -52,14 +52,14 @@ test('saving preferences leaves other users untouched', function () {
 
 it('shows every preference field with the saved values', function () {
     $user = User::factory()->create(['base_currency' => 'NZD', 'timezone' => 'Pacific/Auckland', 'month_start_day' => 15]);
-    $user->updatePreferences(['theme' => 'dark', 'locale' => 'de', 'defaultPeriod' => 'budget-month']);
+    $user->updatePreferences(['locale' => 'de', 'defaultPeriod' => 'budget-month']);
 
     $this->actingAs($user)->get(route('preferences.edit'))
         ->assertOk()
-        ->assertSee(['Theme', 'Language', 'Base currency', 'Timezone', 'Month start day', 'Default period']);
+        ->assertDontSee('Theme')
+        ->assertSee(['Language', 'Base currency', 'Timezone', 'Month start day', 'Default period']);
 
     Livewire::actingAs($user)->test('pages::settings.preferences')
-        ->assertSet('theme', 'dark')
         ->assertSet('locale', 'de')
         ->assertSet('baseCurrency', 'NZD')
         ->assertSet('timezone', 'Pacific/Auckland')
@@ -71,7 +71,6 @@ it('saves every preference for the signed-in user', function () {
     $user = User::factory()->create(['base_currency' => 'AUD']);
 
     Livewire::actingAs($user)->test('pages::settings.preferences')
-        ->set('theme', 'dark')
         ->set('locale', 'de')
         ->set('baseCurrency', 'USD')
         ->set('timezone', 'Australia/Perth')
@@ -87,7 +86,6 @@ it('saves every preference for the signed-in user', function () {
     expect($fresh->base_currency)->toBe('USD')
         ->and($fresh->timezone)->toBe('Australia/Perth')
         ->and($fresh->month_start_day)->toBe(20)
-        ->and($fresh->preferences->theme)->toBe(Theme::Dark)
         ->and($fresh->preferences->locale)->toBe(SupportedLocale::German)
         ->and($fresh->preferences->defaultPeriod)->toBe(TransactionPeriod::BudgetMonth)
         ->and($fresh->preferences->rulePromptEnabled)->toBeFalse();
@@ -109,15 +107,13 @@ it('rejects an unknown timezone', function () {
 
     Livewire::actingAs($user)->test('pages::settings.preferences')
         ->set('timezone', 'Mars/Base')
-        ->set('theme', 'dark')
         ->call('save')
         ->assertHasErrors(['timezone'])
         ->assertNotDispatched('preferences-updated');
 
     $fresh = $user->fresh();
 
-    expect($fresh->timezone)->toBe('Australia/Brisbane')
-        ->and($fresh->preferences->theme)->toBe(Theme::System);
+    expect($fresh->timezone)->toBe('Australia/Brisbane');
 });
 
 it('rejects a month start day outside 1 to 28 as a validation error', function (mixed $day) {
@@ -131,7 +127,7 @@ it('rejects a month start day outside 1 to 28 as a validation error', function (
     expect($user->fresh()->month_start_day)->toBe(10);
 })->with([0, 29, 31, -1]);
 
-it('rejects an unsupported theme, language, currency or default period', function (string $field, string $value) {
+it('rejects an unsupported language, currency or default period', function (string $field, string $value) {
     $user = User::factory()->create();
     $before = $user->fresh()->getAttributes();
 
@@ -143,7 +139,6 @@ it('rejects an unsupported theme, language, currency or default period', functio
 
     expect($user->fresh()->getAttributes())->toBe($before);
 })->with([
-    'theme' => ['theme', 'neon'],
     'language' => ['locale', 'xx'],
     'currency' => ['baseCurrency', 'XYZ'],
     'default period' => ['defaultPeriod', 'fortnight'],
@@ -180,14 +175,16 @@ it('offers pay cycle as a default period only when a pay cycle is configured', f
     expect($user->fresh()->preferences->defaultPeriod)->toBe(TransactionPeriod::PayCycle);
 });
 
-it('applies a theme change in the browser without a reload', function () {
+it('keeps a stored theme untouched when preferences are saved', function () {
     $user = User::factory()->create();
+    $user->updatePreferences(['theme' => 'dark']);
 
-    Livewire::actingAs($user)->test('pages::settings.preferences')
-        ->set('theme', 'dark')
+    Livewire::actingAs($user->fresh())->test('pages::settings.preferences')
+        ->set('locale', 'de')
         ->call('save')
-        ->assertHasNoErrors()
-        ->assertDispatched('theme-changed', theme: 'dark');
+        ->assertHasNoErrors();
+
+    expect($user->fresh()->preferences->theme)->toBe(Theme::Dark);
 });
 
 it('leaves stored transaction amounts unchanged when the base currency changes', function () {
@@ -214,7 +211,6 @@ it('records an audit event and saves preferences only for the signed-in user', f
     $otherBefore = $other->fresh()->getAttributes();
 
     Livewire::actingAs($user)->test('pages::settings.preferences')
-        ->set('theme', 'dark')
         ->set('baseCurrency', 'EUR')
         ->set('timezone', 'Europe/Berlin')
         ->call('save')
@@ -226,25 +222,6 @@ it('records an audit event and saves preferences only for the signed-in user', f
         ->and($event->outcome)->toBe(AuditOutcome::Success)
         ->and($user->fresh()->base_currency)->toBe('EUR')
         ->and($other->fresh()->getAttributes())->toBe($otherBefore);
-});
-
-it('renders the dark theme when the user prefers dark', function () {
-    $user = User::factory()->create();
-    $user->updatePreferences(['theme' => 'dark']);
-
-    $this->actingAs($user)->get(route('dashboard'))
-        ->assertOk()
-        ->assertSee('data-appearance="dark"', false)
-        ->assertDontSee('data-appearance="light"', false);
-});
-
-it('renders the light theme when the user prefers light', function () {
-    $user = User::factory()->create();
-    $user->updatePreferences(['theme' => 'light']);
-
-    $this->actingAs($user)->get(route('dashboard'))
-        ->assertOk()
-        ->assertSee('data-appearance="light"', false);
 });
 
 it('keeps the allowed currencies containing the new base currency', function () {
@@ -310,19 +287,9 @@ it('keeps showing a live pause when other preferences are saved', function () {
 
     Livewire::actingAs($user->fresh())->test('pages::settings.preferences')
         ->assertSee('Suggestions are paused until')
-        ->set('theme', 'dark')
+        ->set('locale', 'de')
         ->call('save')
         ->assertSee('Suggestions are paused until');
 
     expect($user->fresh()->preferences->rulePromptHiddenUntil)->not->toBeNull();
-});
-
-it('keeps the printed report on the light theme whatever the user prefers', function () {
-    $user = User::factory()->create();
-    $user->updatePreferences(['theme' => 'dark']);
-
-    $this->actingAs($user)->get(route('reports.print'))
-        ->assertOk()
-        ->assertSee('data-appearance="light"', false)
-        ->assertDontSee('data-appearance="dark"', false);
 });
